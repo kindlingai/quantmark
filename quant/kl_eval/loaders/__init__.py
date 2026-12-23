@@ -1,4 +1,4 @@
-"""Unified QuantMark community quant loader adapters (GGUF, EXL3, NVFP4/FP8/AWQ safetensors)."""
+"""Unified QuantMark community quant loader adapters (GGUF, EXL3, MLX, NVFP4/FP8/AWQ safetensors)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -21,6 +21,7 @@ from .gguf_adapter import (
     dequantize_gguf_tensor,
     needs_engine_fallback,
 )
+from .mlx_adapter import MLXAdapter, dequant_mlx_affine, is_mlx_checkpoint, unpack_mlx_bits
 from .hf_quant_adapter import (
     HFQuantAdapter,
     RemoteSafetensorsPool,
@@ -58,6 +59,9 @@ def resolve_adapter(
         if not is_hf_repo:
             from ..inspect_quant import local_files, select_safetensors
 
+            if is_mlx_checkpoint(source):
+                return MLXAdapter(source, variant=variant, dequant_fn=dequant_fn, kv_cache_dtype=kv_cache_dtype,
+                                  engram_dtype=engram_dtype, visibility=visibility)
             raw, _ = select_safetensors(local_files(source), variant)
             suffixed_trellis = [k for k in raw if ".trellis." in k]
             if suffixed_trellis:
@@ -90,17 +94,21 @@ __all__ = [
     "GGUFAdapter",
     "HFQuantAdapter",
     "LlamaCppLogitDumper",
+    "MLXAdapter",
     "QuantAdapter",
     "RemoteSafetensorsPool",
     "SUPPORTED_PYTHON_GGML_TYPES",
     "VALID_EVAL_BACKENDS",
     "dequant_awq_int4",
     "dequant_block_fp8",
+    "dequant_mlx_affine",
     "dequant_nvfp4",
     "dequantize_gguf_tensor",
     "detect_wire_format",
     "detect_wire_format_bytes",
     "exl3_runtime_available",
+    "is_mlx_checkpoint",
     "needs_engine_fallback",
     "resolve_adapter",
+    "unpack_mlx_bits",
 ]
