@@ -6,10 +6,11 @@ columns), with ``bits`` / ``group_size`` from ``config.json`` ``quantization`` (
 per-module overrides). Dequantized weight = ``q * scale + bias``. Mixed-precision builds (per-module bits /
 group sizes) and stacked MoE experts (``[E, out, in]``) are supported. Tensor names are returned as stored.
 
-LayerFit TCQ checkpoints (trellis-coded linears stored as ``<module>.trellis`` / ``.suh`` / ``.svh`` and listed in
-config.json ``"trellis"``; the repo ships a Metal decoder as remote code) are decoded on CPU by ``mlx_tcq``.
-Other non-affine modes (for example mxfp4 / nvfp4) are refused unless a ``dequant_fn`` is supplied, mirroring
-EXL3Adapter.
+Detection is deliberately narrow: an MLX ``quantization`` block (or a ``quantization_config`` with ``bits`` and
+``group_size`` but no ``quant_method``) AND MLX-style ``<module>.weight`` + ``<module>.scales`` tensors, with no
+AWQ/GPTQ-style ``qweight`` / ``qzeros`` / ``g_idx`` tensors. AWQ, GPTQ and other ``quant_method`` checkpoints keep
+going to HFQuantAdapter. Non-affine MLX modes (for example mxfp4 / nvfp4) are refused unless a ``dequant_fn`` is
+supplied, mirroring EXL3Adapter. Trellis-coded tensors (``.trellis``) are refused here.
 """
 from __future__ import annotations
 
@@ -23,7 +24,6 @@ from safetensors import safe_open
 
 from ..inspect_quant import local_files, select_safetensors, st_report
 from .base import EVAL_BACKEND_DEQUANT_REF, AdapterSpec, QuantAdapter
-from .mlx_tcq import tcq_weight
 
 MLX_AFFINE_BITS: frozenset[int] = frozenset({2, 3, 4, 5, 6, 8})
 
@@ -73,31 +73,44 @@ def _config(ckpt_dir: Path) -> dict[str, Any]:
     return json.loads(cfg_path.read_text()) if cfg_path.exists() else {}
 
 
+_FOREIGN_QUANT_SUFFIXES = (".qweight", ".qzeros", ".g_idx", ".weight_packed", ".weight_scale", ".weight_scale_inv")
+
+
 def mlx_quant_config(ckpt_dir: Path) -> dict[str, Any]:
+    """The MLX quantization block from config.json, or ``{}``.
+
+    mlx-lm / mlx-vlm write ``quantization`` (and a copy as ``quantization_config``) with ``bits`` and
+    ``group_size`` and no ``quant_method``. A block with a ``quant_method`` (AWQ, GPTQ, compressed-tensors, ...)
+    is never treated as MLX."""
     cfg = _config(ckpt_dir)
-    q = cfg.get("quantization") or cfg.get("quantization_config") or {}
-    return q if isinstance(q, dict) and "group_size" in q and "bits" in q else {}
+    for key in ("quantization", "quantization_config"):
+        q = cfg.get(key)
+        if isinstance(q, dict) and "bits" in q and "group_size" in q and "quant_method" not in q:
+            return q
+    return {}
 
 
-def mlx_trellis_config(ckpt_dir: Path) -> dict[str, int]:
-    """``{"<module>": n}`` from config.json ``"trellis"`` (LayerFit TCQ; n / 16 = bits per weight)."""
-    t = _config(ckpt_dir).get("trellis")
-    return {str(k): int(v) for k, v in t.items()} if isinstance(t, dict) else {}
+def _has_mlx_tensors(keys: set[str]) -> bool:
+    """MLX affine layout: some ``X.weight`` with a sibling ``X.scales``, and no AWQ/GPTQ-style packed tensors."""
+    if any(k.endswith(_FOREIGN_QUANT_SUFFIXES) for k in keys):
+        return False
+    return any(k.endswith(".scales") and f"{k[: -len('.scales')]}.weight" in keys for k in keys)
 
 
-def is_mlx_checkpoint(ckpt_dir: Path | str) -> bool:
-    """True for a local folder with an MLX ``quantization`` block (or a TCQ ``trellis`` map) in config.json."""
+def is_mlx_checkpoint(ckpt_dir: Path | str, variant: str | None = None) -> bool:
+    """True for a local folder with an MLX quantization block AND MLX-style ``.weight`` + ``.scales`` tensors."""
     p = Path(ckpt_dir)
-    return p.is_dir() and (bool(mlx_quant_config(p)) or bool(mlx_trellis_config(p)))
+    if not (p.is_dir() and mlx_quant_config(p)):
+        return False
+    try:
+        raw, _ = select_safetensors(local_files(p), variant)
+    except Exception:
+        return False
+    return _has_mlx_tensors(set(raw))
 
 
 class MLXAdapter(QuantAdapter):
-    """Layer-streamed MLX safetensors adapter (affine ``.weight/.scales/.biases``, TCQ ``.trellis/.suh/.svh``
-    and unquantized tensors).
-
-    TCQ matrices are stored padded to multiples of 128; ``tcq_shapes`` (``{"<module>.weight": (out, in)}``)
-    crops them, otherwise the padded shape is returned (dimensions that are already multiples of 128 need
-    nothing)."""
+    """Layer-streamed MLX safetensors adapter (affine ``.weight/.scales/.biases`` + unquantized tensors)."""
 
     format_name = "mlx"
 
@@ -111,22 +124,24 @@ class MLXAdapter(QuantAdapter):
         kv_cache_dtype: str = "bf16",
         engram_dtype: str = "bf16",
         visibility: str = "public",
-        tcq_shapes: dict[str, tuple[int, int]] | None = None,
     ):
         self.ckpt_dir = Path(ckpt_dir)
         if not self.ckpt_dir.is_dir():
             raise FileNotFoundError(f"MLX checkpoint folder not found: {self.ckpt_dir}")
         self._q = mlx_quant_config(self.ckpt_dir)
-        self._trellis = mlx_trellis_config(self.ckpt_dir)
-        if not self._q and not self._trellis:
-            raise ValueError("config.json has no MLX quantization block (bits + group_size) or trellis map")
-        self._tcq_shapes = dict(tcq_shapes or {})
+        if not self._q:
+            raise ValueError("config.json has no MLX quantization block (bits + group_size, no quant_method)")
         self._dequant_fn = dequant_fn
         files = local_files(self.ckpt_dir)
         raw, owners = select_safetensors(files, variant)
         self._report = st_report(files, raw, owners, self.ckpt_dir.name)
         self._raw_to_shard = {k: str(files[n]["full"]) for k, n in owners.items()}
         keys = set(self._raw_to_shard)
+        if not _has_mlx_tensors(keys):
+            raise ValueError("no MLX-style <module>.weight + <module>.scales tensors (or AWQ/GPTQ tensors present)")
+        trellis = sorted(k for k in keys if k.endswith(".trellis"))
+        if trellis:
+            raise RuntimeError(f"trellis-coded tensor {trellis[0]!r} needs a trellis decoder; not supported here")
         self._logical: dict[str, dict[str, Any]] = {}
         consumed: set[str] = set()
         for k in sorted(keys):
@@ -147,20 +162,6 @@ class MLXAdapter(QuantAdapter):
             consumed.update(parts.values())
             self._logical[wk] = {"kind": kind, "parts": parts, "bits": int(qc["bits"]),
                                  "group_size": int(qc["group_size"]), "mode": mode}
-        for k in sorted(keys):
-            if not k.endswith(".trellis"):
-                continue
-            mod = k[: -len(".trellis")]
-            parts = {"trellis": k, "suh": f"{mod}.suh", "svh": f"{mod}.svh"}
-            if not (parts["suh"] in keys and parts["svh"] in keys):
-                raise RuntimeError(f"TCQ tensor {mod!r} lacks .suh/.svh")
-            wk = f"{mod}.weight"
-            if wk in keys:
-                raise RuntimeError(f"TCQ module {mod!r} also stores a .weight tensor")
-            n = self._trellis.get(mod)
-            consumed.update(parts.values())
-            self._logical[wk] = {"kind": "tcq", "parts": parts, "n": n,
-                                 "bits": (n / 16 if n else None), "group_size": 0, "mode": "tcq"}
         for k in sorted(keys - consumed):
             self._logical[k] = {"kind": "plain", "key": k}
         n_q = sum(1 for v in self._logical.values() if v["kind"] != "plain")
@@ -169,8 +170,7 @@ class MLXAdapter(QuantAdapter):
             variant=variant, kv_cache_dtype=kv_cache_dtype, engram_dtype=engram_dtype, visibility=visibility,
             extra={"n_quantized_tensors": n_q,
                    "bits_histogram": self._bits_histogram(),
-                   "default_bits": self._q.get("bits"), "default_group_size": self._q.get("group_size"),
-                   "n_tcq_tensors": sum(1 for v in self._logical.values() if v["kind"] == "tcq")},
+                   "default_bits": int(self._q["bits"]), "default_group_size": int(self._q["group_size"])},
         ))
 
     def _module_cfg(self, mod: str) -> dict[str, Any]:
@@ -184,8 +184,7 @@ class MLXAdapter(QuantAdapter):
         h: dict[str, int] = {}
         for v in self._logical.values():
             if v["kind"] != "plain":
-                key = (f'tcq{v["bits"]:g}' if v["bits"] else "tcq") if v["kind"] == "tcq" \
-                    else f'{v["mode"]}{v["bits"]}g{v["group_size"]}'
+                key = f'{v["mode"]}{v["bits"]}g{v["group_size"]}'
                 h[key] = h.get(key, 0) + 1
         return dict(sorted(h.items()))
 
@@ -200,8 +199,7 @@ class MLXAdapter(QuantAdapter):
     def tensor_kind(self, name: str) -> str:
         return str(self._logical[name]["kind"])
 
-    def tensor_bits(self, name: str) -> tuple[float, int] | None:
-        """``(bits, group_size)``; TCQ tensors report ``(n / 16, 0)`` (no affine groups)."""
+    def tensor_bits(self, name: str) -> tuple[int, int] | None:
         e = self._logical[name]
         return None if e["kind"] == "plain" else (e["bits"], e["group_size"])
 
@@ -212,10 +210,6 @@ class MLXAdapter(QuantAdapter):
         e = self._logical[name]
         if e["kind"] == "plain":
             return self._read_raw(e["key"]).to(device=device, dtype=dtype)
-        if e["kind"] == "tcq":
-            p = {role: self._read_raw(k, packed=True) for role, k in e["parts"].items()}
-            return tcq_weight(p["trellis"], p["suh"], p["svh"], n=e["n"], shape=self._tcq_shapes.get(name),
-                              device=device, dtype=dtype)
         parts = {role: self._read_raw(k, packed=(role == "weight")) for role, k in e["parts"].items()}
         if e["kind"] == "custom":
             return self._dequant_fn(parts, {"bits": e["bits"], "group_size": e["group_size"], "mode": e["mode"]},

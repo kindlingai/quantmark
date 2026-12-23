@@ -6,7 +6,7 @@ import pytest
 import torch
 from safetensors.torch import save_file
 
-from quant.kl_eval.loaders import MLXAdapter, resolve_adapter
+from quant.kl_eval.loaders import MLXAdapter, is_mlx_checkpoint, resolve_adapter
 from quant.kl_eval.loaders.mlx_adapter import dequant_mlx_affine, unpack_mlx_bits
 
 
@@ -91,10 +91,81 @@ def test_adapter_mixed_layout(tmp_path):
 def test_custom_mode_needs_decoder(tmp_path):
     _ckpt(tmp_path)
     cfg = json.loads((tmp_path / "config.json").read_text())
-    cfg["quantization"]["lm_head"] = {"group_size": 64, "bits": 6, "mode": "trellis"}
+    cfg["quantization"]["lm_head"] = {"group_size": 64, "bits": 6, "mode": "mxfp4"}
     (tmp_path / "config.json").write_text(json.dumps(cfg))
     with pytest.raises(RuntimeError):
         MLXAdapter(tmp_path)
     a = MLXAdapter(tmp_path, dequant_fn=lambda parts, qc, dev, dt: torch.zeros(32, 128, dtype=dt))
     assert a.tensor_kind("lm_head.weight") == "custom"
     assert a.load_tensor("lm_head.weight").abs().sum() == 0
+
+
+def _write_hf_quant(tmp_path, method):
+    """Tiny AWQ / GPTQ checkpoints: packed int32 codes + fp16 scales, quant_method in quantization_config."""
+    rng = np.random.default_rng(5)
+    n_in, n_out, gs = 256, 128, 128
+    p = "model.layers.0.self_attn.q_proj"
+    t = {f"{p}.scales": rng.normal(size=(n_in // gs, n_out)).astype(np.float16),
+         f"{p}.qzeros": rng.integers(0, 2**31, size=(n_in // gs, n_out // 8), dtype=np.int64).astype(np.int32),
+         "model.norm.weight": np.ones(n_in, np.float16)}
+    if method == "awq":
+        t[f"{p}.qweight"] = rng.integers(0, 2**31, size=(n_in, n_out // 8), dtype=np.int64).astype(np.int32)
+    else:
+        t[f"{p}.qweight"] = rng.integers(0, 2**31, size=(n_in // 8, n_out), dtype=np.int64).astype(np.int32)
+        t[f"{p}.g_idx"] = (np.arange(n_in) // gs).astype(np.int32)
+    from safetensors.numpy import save_file as save_np
+    save_np(t, str(tmp_path / "model.safetensors"))
+    qc = {"quant_method": method, "bits": 4, "group_size": gs}
+    (tmp_path / "config.json").write_text(json.dumps({"model_type": "tiny", "quantization_config": qc}))
+
+
+@pytest.mark.parametrize("method", ["awq", "gptq"])
+def test_awq_gptq_folders_are_not_mlx(tmp_path, method):
+    """Regression: a quantization_config with bits/group_size must not route AWQ/GPTQ folders to MLXAdapter."""
+    from quant.kl_eval.loaders import HFQuantAdapter
+    from quant.kl_eval.loaders.mlx_adapter import mlx_quant_config
+    _write_hf_quant(tmp_path, method)
+    assert mlx_quant_config(tmp_path) == {}
+    assert not is_mlx_checkpoint(tmp_path)
+    with pytest.raises(ValueError):
+        MLXAdapter(tmp_path)
+    try:
+        a = resolve_adapter(tmp_path)
+    except Exception as e:  # HFQuantAdapter may refuse a toy checkpoint; it just must not be MLX
+        assert "MLX" not in str(e)
+    else:
+        assert isinstance(a, HFQuantAdapter) and not isinstance(a, MLXAdapter)
+
+
+def test_quant_method_block_is_not_mlx_even_with_mlx_tensors(tmp_path):
+    _ckpt(tmp_path)
+    cfg = json.loads((tmp_path / "config.json").read_text())
+    cfg["quantization_config"] = {**cfg.pop("quantization"), "quant_method": "gptq"}
+    (tmp_path / "config.json").write_text(json.dumps(cfg))
+    assert not is_mlx_checkpoint(tmp_path)
+
+
+def test_mlx_lm_quantization_config_copy_is_accepted(tmp_path):
+    """mlx-lm also writes the block as quantization_config (no quant_method)."""
+    _ckpt(tmp_path)
+    cfg = json.loads((tmp_path / "config.json").read_text())
+    cfg["quantization_config"] = cfg.pop("quantization")
+    (tmp_path / "config.json").write_text(json.dumps(cfg))
+    assert is_mlx_checkpoint(tmp_path) and isinstance(resolve_adapter(tmp_path), MLXAdapter)
+
+
+def test_mlx_config_without_mlx_tensors_is_not_mlx(tmp_path):
+    from safetensors.numpy import save_file as save_np
+    save_np({"model.norm.weight": np.ones(8, np.float32)}, str(tmp_path / "model.safetensors"))
+    (tmp_path / "config.json").write_text(json.dumps({"quantization": {"bits": 4, "group_size": 64}}))
+    assert not is_mlx_checkpoint(tmp_path)
+
+
+def test_trellis_tensors_are_refused(tmp_path):
+    _ckpt(tmp_path)
+    from safetensors.torch import load_file
+    t = load_file(str(tmp_path / "model.safetensors"))
+    t["model.layers.1.mlp.down_proj.trellis"] = torch.zeros((4, 8, 2, 16), dtype=torch.int32)
+    save_file(t, str(tmp_path / "model.safetensors"))
+    with pytest.raises(RuntimeError, match="trellis"):
+        MLXAdapter(tmp_path)

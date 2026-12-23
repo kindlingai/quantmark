@@ -59,7 +59,7 @@ def resolve_adapter(
         if not is_hf_repo:
             from ..inspect_quant import local_files, select_safetensors
 
-            if is_mlx_checkpoint(source):
+            if is_mlx_checkpoint(source, variant):
                 return MLXAdapter(source, variant=variant, dequant_fn=dequant_fn, kv_cache_dtype=kv_cache_dtype,
                                   engram_dtype=engram_dtype, visibility=visibility)
             raw, _ = select_safetensors(local_files(source), variant)
