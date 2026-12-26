@@ -1,107 +1,2006 @@
 {
-  "schema_version": "quantmark-submission-v1.0",
-  "generated_at_utc": "2026-12-19T19:40:38Z",
+  "schema_version": "quantmark-submission-v1.1",
+  "generated_at_utc": "2026-12-26T07:20:10Z",
   "trust_tier": "community",
   "model_family": "glm53",
   "teacher_repo": "zai-org/GLM-5.3-Flash-BF16",
   "teacher_dtype": "bf16",
   "teacher_revision": "f9fed3bbc82291073373d67452e9f25317ef7577",
   "tokenizer_hash": "760a1878543ed4a9498abf0e2e2c896ff2b210bcccbd8b54ecb5b89acc5be475",
-  "slice": "fast_core",
+  "slice": "full_standard",
   "suite_complete": false,
-  "scoring_mode": "topk_lower_bound",
-  "topk_k": 20,
+  "scoring_mode": "exact_full_vocab",
+  "topk_k": 0,
   "slug": "glm53-mia-ailab-3.5bpw",
-  "display_label": "GLM-5.3-Flash EXL3 Mia-AiLab 3.5bpw (3.90 bpw)",
+  "display_label": "GLM-5.3-Flash EXL3 Mia-AiLab 3.5bpw (3.77 bpw)",
   "provider": "Mia-AiLab",
   "format": "exl3",
   "hf_repo": "Mia-AiLab/GLM-5.3-Flash-EXL3-3.5bpw",
   "commit_sha": "6f0cbf4a4f1b226a20f90d715e9040a7359937f9",
-  "quant_file": "3.5bpw",
-  "file_sha256": "",
+  "quant_file": "model.safetensors.index.json",
+  "file_sha256": "3e9cedfb936dbaff942a702f61352ec9e2fbbfbcb0818befca69e5505bfa8318",
   "disk_size_gib": 145.5802,
-  "effective_bpw": 3.8986,
-  "routed_bpw": 3.5156,
+  "effective_bpw": 3.7702,
+  "routed_bpw": 3.5038,
   "corpus_version": "kindling-kl-eval-v1",
-  "corpus_sha256": "49799fcb5609abb2f38cb74855173ab8d6dbba474c69b492c4fde3608631a7f9",
-  "kl_mode": "topk_api_k20",
-  "runner": "openai_compatible_api",
+  "corpus_sha256": "85fd27e8be395629ee2d27ce5f0e6ba53622b8cfb0a404505cfe1bb8019b4925",
+  "kl_mode": "exact_full_vocab",
+  "logit_hash_spec": "argmax_i32_top1lp_q100_v1",
+  "runner": "exllamav3_exact_v1_1",
   "hardware": "RTX PRO 6000 96GB",
-  "submitter": "bertholomus",
-  "macro_all_kl": 0.028728,
-  "fidelity_pct": 97.17,
-  "top1_match_rate": 0.930823,
+  "submitter": "@bertholomus",
+  "macro_all_kl": 0.038336,
+  "fidelity_pct": 96.24,
+  "top1_match_rate": 0.927044,
   "by_domain": {
     "agentic": {
-      "mean_kl": 0.007934,
-      "fidelity_pct": 99.21,
-      "rows": 7,
-      "scored_tokens": 3015,
+      "mean_kl": 0.008721,
+      "fidelity_pct": 99.13,
+      "rows": 21,
+      "scored_tokens": 9279,
       "is_canary": false
     },
     "canary_legal": {
-      "mean_kl": 0.02771,
-      "fidelity_pct": 97.27,
-      "rows": 7,
-      "scored_tokens": 13228,
+      "mean_kl": 0.032626,
+      "fidelity_pct": 96.79,
+      "rows": 21,
+      "scored_tokens": 38052,
       "is_canary": true
     },
     "canary_literary": {
-      "mean_kl": 0.024175,
-      "fidelity_pct": 97.61,
-      "rows": 7,
-      "scored_tokens": 13645,
+      "mean_kl": 0.029547,
+      "fidelity_pct": 97.09,
+      "rows": 21,
+      "scored_tokens": 40767,
       "is_canary": true
     },
     "canary_scientific": {
-      "mean_kl": 0.025683,
-      "fidelity_pct": 97.46,
-      "rows": 7,
-      "scored_tokens": 13373,
+      "mean_kl": 0.029912,
+      "fidelity_pct": 97.05,
+      "rows": 21,
+      "scored_tokens": 39222,
       "is_canary": true
     },
     "canary_syslogs": {
-      "mean_kl": 0.01866,
-      "fidelity_pct": 98.15,
-      "rows": 7,
-      "scored_tokens": 6944,
+      "mean_kl": 0.025442,
+      "fidelity_pct": 97.49,
+      "rows": 21,
+      "scored_tokens": 21734,
       "is_canary": true
     },
     "code": {
-      "mean_kl": 0.049144,
-      "fidelity_pct": 95.2,
-      "rows": 7,
-      "scored_tokens": 2152,
+      "mean_kl": 0.09105,
+      "fidelity_pct": 91.3,
+      "rows": 21,
+      "scored_tokens": 6191,
       "is_canary": false
     },
     "multilingual": {
-      "mean_kl": 0.028134,
-      "fidelity_pct": 97.23,
-      "rows": 7,
-      "scored_tokens": 4920,
+      "mean_kl": 0.038839,
+      "fidelity_pct": 96.19,
+      "rows": 21,
+      "scored_tokens": 15215,
       "is_canary": false
     },
     "prose": {
-      "mean_kl": 0.016443,
-      "fidelity_pct": 98.37,
-      "rows": 7,
-      "scored_tokens": 5562,
+      "mean_kl": 0.028207,
+      "fidelity_pct": 97.22,
+      "rows": 21,
+      "scored_tokens": 13454,
       "is_canary": false
     },
     "realmark_sessions": {
-      "mean_kl": 0.066357,
-      "fidelity_pct": 93.58,
-      "rows": 7,
-      "scored_tokens": 5522,
+      "mean_kl": 0.082482,
+      "fidelity_pct": 92.08,
+      "rows": 21,
+      "scored_tokens": 15230,
       "is_canary": false
     },
     "reasoning": {
-      "mean_kl": 0.023038,
-      "fidelity_pct": 97.72,
-      "rows": 7,
-      "scored_tokens": 4076,
+      "mean_kl": 0.016534,
+      "fidelity_pct": 98.36,
+      "rows": 21,
+      "scored_tokens": 9132,
       "is_canary": false
     }
   },
-  "run_digest_sha256": "218ab3570e0a3cdad64971c34c6258af041b89a295a6b08c04750b8ec9f12dd0"
+  "row_receipts_sha256": "634c44be018c76c5d68321f10b4a6c6032b7943aa1cd3f5bb13571152ace3059",
+  "row_receipts": [
+    {
+      "row_id": "fast_core:0",
+      "domain": "agentic",
+      "slice": "fast_core",
+      "scored_tokens": 15,
+      "row_kl": 0.00319703,
+      "row_top1_pct": 100.0,
+      "row_logit_hash": "0dff8fa2ca8409a998e469f9aa870efb6b72e4263afb42cdcddd04ecb488c42f"
+    },
+    {
+      "row_id": "fast_core:1",
+      "domain": "agentic",
+      "slice": "fast_core",
+      "scored_tokens": 1124,
+      "row_kl": 0.00657065,
+      "row_top1_pct": 95.9964,
+      "row_logit_hash": "c2efd7a6ed192605df4f7a824dd6b37abb563ad0550d6d3c937f6c8fa2ccd69c"
+    },
+    {
+      "row_id": "fast_core:2",
+      "domain": "agentic",
+      "slice": "fast_core",
+      "scored_tokens": 963,
+      "row_kl": 0.00930314,
+      "row_top1_pct": 95.2233,
+      "row_logit_hash": "8e5b37724b6eab3068797beddb65dd7fcfb90509b6be0d43c2a549bddb3998bf"
+    },
+    {
+      "row_id": "fast_core:3",
+      "domain": "agentic",
+      "slice": "fast_core",
+      "scored_tokens": 233,
+      "row_kl": 0.01216878,
+      "row_top1_pct": 96.9957,
+      "row_logit_hash": "85ab16b3d35fc5385d6b95f031d8f7a3aa90a6ab132750504383cfb1e26c086e"
+    },
+    {
+      "row_id": "fast_core:4",
+      "domain": "agentic",
+      "slice": "fast_core",
+      "scored_tokens": 18,
+      "row_kl": 0.00966138,
+      "row_top1_pct": 100.0,
+      "row_logit_hash": "074dbab37ff7c97a31904299cb84225b7f77f9f1741a5100be71cb351ae5fe9f"
+    },
+    {
+      "row_id": "fast_core:5",
+      "domain": "agentic",
+      "slice": "fast_core",
+      "scored_tokens": 24,
+      "row_kl": 0.0004553,
+      "row_top1_pct": 100.0,
+      "row_logit_hash": "49ea68c74c8fbfbec0d66b4d241dfaefc36fbd1d239ba1620d4441feb5fffebf"
+    },
+    {
+      "row_id": "fast_core:6",
+      "domain": "agentic",
+      "slice": "fast_core",
+      "scored_tokens": 638,
+      "row_kl": 0.00879778,
+      "row_top1_pct": 94.9843,
+      "row_logit_hash": "894c185c30e9e4bfd5414b4662da72fbc6608454a2627b237800a9723feaf7f5"
+    },
+    {
+      "row_id": "fast_core:7",
+      "domain": "realmark_sessions",
+      "slice": "fast_core",
+      "scored_tokens": 843,
+      "row_kl": 0.08781131,
+      "row_top1_pct": 89.6797,
+      "row_logit_hash": "1ca72213d3cdbd100460113cae8771895ace90e062f409b8137d5b99c187e415"
+    },
+    {
+      "row_id": "fast_core:8",
+      "domain": "realmark_sessions",
+      "slice": "fast_core",
+      "scored_tokens": 760,
+      "row_kl": 0.0374868,
+      "row_top1_pct": 86.1842,
+      "row_logit_hash": "898669504a15274b9a94cefb6b9bdcecbdcaefd220dbbc2b9ba90a31660baa43"
+    },
+    {
+      "row_id": "fast_core:9",
+      "domain": "realmark_sessions",
+      "slice": "fast_core",
+      "scored_tokens": 835,
+      "row_kl": 0.09504339,
+      "row_top1_pct": 89.2216,
+      "row_logit_hash": "ca036f43e521ac4bbdc5a454c4bca14f020e1ed0e4038275dd6619cf5d5ac8a9"
+    },
+    {
+      "row_id": "fast_core:10",
+      "domain": "realmark_sessions",
+      "slice": "fast_core",
+      "scored_tokens": 850,
+      "row_kl": 0.07774844,
+      "row_top1_pct": 83.5294,
+      "row_logit_hash": "731bc32afcf8c0fe25ef2c421da5a45b50afe537ccd9d50f9d2de184b0963fb2"
+    },
+    {
+      "row_id": "fast_core:11",
+      "domain": "realmark_sessions",
+      "slice": "fast_core",
+      "scored_tokens": 786,
+      "row_kl": 0.05252917,
+      "row_top1_pct": 90.9669,
+      "row_logit_hash": "f093c27f8bfab1cac39dd97a675d41b6ad48718b378a490368247ec031437262"
+    },
+    {
+      "row_id": "fast_core:12",
+      "domain": "realmark_sessions",
+      "slice": "fast_core",
+      "scored_tokens": 719,
+      "row_kl": 0.11697469,
+      "row_top1_pct": 84.0056,
+      "row_logit_hash": "ee470289fcc450bb31affa17cfd0bcb6fe9d6fd6f477baca4d03afeb91e7b62e"
+    },
+    {
+      "row_id": "fast_core:13",
+      "domain": "realmark_sessions",
+      "slice": "fast_core",
+      "scored_tokens": 729,
+      "row_kl": 0.10773717,
+      "row_top1_pct": 87.1056,
+      "row_logit_hash": "3384f7d49f939136d2f615349ab4473ae0cfa9160ba76e0de3126942b497b244"
+    },
+    {
+      "row_id": "fast_core:14",
+      "domain": "code",
+      "slice": "fast_core",
+      "scored_tokens": 34,
+      "row_kl": 0.01083921,
+      "row_top1_pct": 97.0588,
+      "row_logit_hash": "f36b2fb2538ba6feb187782a3ed9c4464f0995cb2d67966b3679e840a60c7c03"
+    },
+    {
+      "row_id": "fast_core:15",
+      "domain": "code",
+      "slice": "fast_core",
+      "scored_tokens": 148,
+      "row_kl": 0.08021398,
+      "row_top1_pct": 97.973,
+      "row_logit_hash": "3f6accc8cf13c0760736482c8d1de374806839b1f0be8f49ade1fc6f243ffd51"
+    },
+    {
+      "row_id": "fast_core:16",
+      "domain": "code",
+      "slice": "fast_core",
+      "scored_tokens": 87,
+      "row_kl": 0.05528847,
+      "row_top1_pct": 94.2529,
+      "row_logit_hash": "b187db646f364bdffc267111a80910e66af260f2ae4d517716bf4669378cfbb8"
+    },
+    {
+      "row_id": "fast_core:17",
+      "domain": "code",
+      "slice": "fast_core",
+      "scored_tokens": 93,
+      "row_kl": 0.06223034,
+      "row_top1_pct": 94.6237,
+      "row_logit_hash": "2679cc88debd8e488b661f688bfb30d2e020a409b42f91d9c9e4245c51ee7a6f"
+    },
+    {
+      "row_id": "fast_core:18",
+      "domain": "code",
+      "slice": "fast_core",
+      "scored_tokens": 372,
+      "row_kl": 0.0269519,
+      "row_top1_pct": 95.9677,
+      "row_logit_hash": "287b003a9092fdacc9818ba3495b3089680bbbcf2d64245e23cca638f1e7ebac"
+    },
+    {
+      "row_id": "fast_core:19",
+      "domain": "code",
+      "slice": "fast_core",
+      "scored_tokens": 71,
+      "row_kl": 0.078794,
+      "row_top1_pct": 94.3662,
+      "row_logit_hash": "3eb0b7193a015f7c75513a2ce27bc71c61217d8026e0d331b77c6cd43e88d84a"
+    },
+    {
+      "row_id": "fast_core:20",
+      "domain": "code",
+      "slice": "fast_core",
+      "scored_tokens": 1347,
+      "row_kl": 0.05691516,
+      "row_top1_pct": 94.3578,
+      "row_logit_hash": "3b8a9e2aef4d010595c5357487f21c628223831d186d98e4a03a6eb5e74d0f9a"
+    },
+    {
+      "row_id": "fast_core:21",
+      "domain": "reasoning",
+      "slice": "fast_core",
+      "scored_tokens": 260,
+      "row_kl": 0.00363701,
+      "row_top1_pct": 99.6154,
+      "row_logit_hash": "a796aff436f7b0e0d7ce9135c89565a27540dea80cf6c628e30ac04dec2a9520"
+    },
+    {
+      "row_id": "fast_core:22",
+      "domain": "reasoning",
+      "slice": "fast_core",
+      "scored_tokens": 150,
+      "row_kl": 0.00181804,
+      "row_top1_pct": 100.0,
+      "row_logit_hash": "0fa1480df2167ea6606d38c942f5ece3267ef5b8b7dde987601f761e9526426c"
+    },
+    {
+      "row_id": "fast_core:23",
+      "domain": "reasoning",
+      "slice": "fast_core",
+      "scored_tokens": 202,
+      "row_kl": 0.00175339,
+      "row_top1_pct": 100.0,
+      "row_logit_hash": "1efc1b1ee2786957196e9c2f725d6f58e13c159db2e841068fd275db292a2e33"
+    },
+    {
+      "row_id": "fast_core:24",
+      "domain": "reasoning",
+      "slice": "fast_core",
+      "scored_tokens": 1990,
+      "row_kl": 0.0296864,
+      "row_top1_pct": 94.5226,
+      "row_logit_hash": "8536b3356ffcae11d8d34888a4a4b555d0898381d6c75e3d86f9882b19a1f764"
+    },
+    {
+      "row_id": "fast_core:25",
+      "domain": "reasoning",
+      "slice": "fast_core",
+      "scored_tokens": 703,
+      "row_kl": 0.04538383,
+      "row_top1_pct": 97.4395,
+      "row_logit_hash": "61cf709670de4230fed7090eff9b9ff8a334917b911f5bf6bd3c892ac945e162"
+    },
+    {
+      "row_id": "fast_core:26",
+      "domain": "reasoning",
+      "slice": "fast_core",
+      "scored_tokens": 179,
+      "row_kl": 0.00756954,
+      "row_top1_pct": 97.2067,
+      "row_logit_hash": "671903da00943910927c93a6bf8b53494d936c3225e98cf85d1615de35f94d3e"
+    },
+    {
+      "row_id": "fast_core:27",
+      "domain": "reasoning",
+      "slice": "fast_core",
+      "scored_tokens": 592,
+      "row_kl": 0.013877,
+      "row_top1_pct": 97.8041,
+      "row_logit_hash": "481bf4ba1b532b558697386d5e759eb6be68c07dd45f2be9e02a7f13df30dc54"
+    },
+    {
+      "row_id": "fast_core:28",
+      "domain": "prose",
+      "slice": "fast_core",
+      "scored_tokens": 384,
+      "row_kl": 0.02319209,
+      "row_top1_pct": 94.0104,
+      "row_logit_hash": "f245a215942994a06d56600fb97869b3b5b51dfbbd6a67bbe666b4ef15e6d365"
+    },
+    {
+      "row_id": "fast_core:29",
+      "domain": "prose",
+      "slice": "fast_core",
+      "scored_tokens": 1421,
+      "row_kl": 0.01461286,
+      "row_top1_pct": 93.8776,
+      "row_logit_hash": "8a98ef1b382f1e38837df644e80a7610ecb149f93e8c42b78c0c7c3825d98706"
+    },
+    {
+      "row_id": "fast_core:30",
+      "domain": "prose",
+      "slice": "fast_core",
+      "scored_tokens": 422,
+      "row_kl": 0.0250512,
+      "row_top1_pct": 93.3649,
+      "row_logit_hash": "f4cac7ca73434336982e63d733c76175b3eb6173edd989a0740117c4521ee030"
+    },
+    {
+      "row_id": "fast_core:31",
+      "domain": "prose",
+      "slice": "fast_core",
+      "scored_tokens": 1015,
+      "row_kl": 0.02894066,
+      "row_top1_pct": 92.3153,
+      "row_logit_hash": "9cccaa4586136912f4b9736b8f4567128a013e2f29541fc9ef113b27eccc791d"
+    },
+    {
+      "row_id": "fast_core:32",
+      "domain": "prose",
+      "slice": "fast_core",
+      "scored_tokens": 1360,
+      "row_kl": 0.01277573,
+      "row_top1_pct": 96.0294,
+      "row_logit_hash": "0cff93039af867c1782ef4a669f9558c9c3e9880d901ea5d992b00b3dd4928ad"
+    },
+    {
+      "row_id": "fast_core:33",
+      "domain": "prose",
+      "slice": "fast_core",
+      "scored_tokens": 212,
+      "row_kl": 0.04255286,
+      "row_top1_pct": 90.0943,
+      "row_logit_hash": "aaad1579e5d3ab35bbc1be42a3a34f0b04ad2870b0f39844073ce165ce818257"
+    },
+    {
+      "row_id": "fast_core:34",
+      "domain": "prose",
+      "slice": "fast_core",
+      "scored_tokens": 748,
+      "row_kl": 0.01391513,
+      "row_top1_pct": 96.7914,
+      "row_logit_hash": "1b379a3f7bf241fa5d1711e5a8e2af770a5e0f8e4610bfe89cbe9ba798ff4102"
+    },
+    {
+      "row_id": "fast_core:35",
+      "domain": "multilingual",
+      "slice": "fast_core",
+      "scored_tokens": 246,
+      "row_kl": 0.0529356,
+      "row_top1_pct": 91.0569,
+      "row_logit_hash": "0f532b40d2d1adf311b0a7504be805298657a42d1e3120ba84376190c8905014"
+    },
+    {
+      "row_id": "fast_core:36",
+      "domain": "multilingual",
+      "slice": "fast_core",
+      "scored_tokens": 200,
+      "row_kl": 0.04101797,
+      "row_top1_pct": 88.0,
+      "row_logit_hash": "e0c4c2b5346e582ffa335c48f3e1a5c581927033df9ec467b69d6980eeae4082"
+    },
+    {
+      "row_id": "fast_core:37",
+      "domain": "multilingual",
+      "slice": "fast_core",
+      "scored_tokens": 197,
+      "row_kl": 0.12086074,
+      "row_top1_pct": 84.264,
+      "row_logit_hash": "bcf6aea07724323d486dcf8bae2e9aa6bf4bbaf5bbf70427de7b62561e6087f3"
+    },
+    {
+      "row_id": "fast_core:38",
+      "domain": "multilingual",
+      "slice": "fast_core",
+      "scored_tokens": 604,
+      "row_kl": 0.03111921,
+      "row_top1_pct": 94.2053,
+      "row_logit_hash": "f2e6e9ed945b8dc73131e78759c82f79a2233cfcffc80eb7e10c5c717bf21c31"
+    },
+    {
+      "row_id": "fast_core:39",
+      "domain": "multilingual",
+      "slice": "fast_core",
+      "scored_tokens": 359,
+      "row_kl": 0.05013522,
+      "row_top1_pct": 93.5933,
+      "row_logit_hash": "634c015aaca699b513462b178d4f063c47d8b3b25be76eede2a069e73fb0171f"
+    },
+    {
+      "row_id": "fast_core:40",
+      "domain": "multilingual",
+      "slice": "fast_core",
+      "scored_tokens": 1390,
+      "row_kl": 0.02649883,
+      "row_top1_pct": 94.1727,
+      "row_logit_hash": "159ba18d96eac8b91cd8989f574d4e45ae854d07e81d69cb1e6463600714a798"
+    },
+    {
+      "row_id": "fast_core:41",
+      "domain": "multilingual",
+      "slice": "fast_core",
+      "scored_tokens": 1924,
+      "row_kl": 0.02488207,
+      "row_top1_pct": 92.8794,
+      "row_logit_hash": "24b0e59414adc2b776956eb23df8d285c4c70a42b060454254da5818c05ed417"
+    },
+    {
+      "row_id": "fast_core:42",
+      "domain": "canary_literary",
+      "slice": "fast_core",
+      "scored_tokens": 1896,
+      "row_kl": 0.02655045,
+      "row_top1_pct": 91.0338,
+      "row_logit_hash": "76e6cd03954ade21f3f512851c7a863fdf5d31d0a6b38aa5bff119ddffe3549b"
+    },
+    {
+      "row_id": "fast_core:43",
+      "domain": "canary_literary",
+      "slice": "fast_core",
+      "scored_tokens": 2004,
+      "row_kl": 0.03873297,
+      "row_top1_pct": 89.8204,
+      "row_logit_hash": "82982e770917598f79481797502493fc5b6fdcde59c88235f187ccfca39086f7"
+    },
+    {
+      "row_id": "fast_core:44",
+      "domain": "canary_literary",
+      "slice": "fast_core",
+      "scored_tokens": 1744,
+      "row_kl": 0.02514422,
+      "row_top1_pct": 92.2018,
+      "row_logit_hash": "b5203ed9b5a143a457581631051111106a91869c014a8b606a4173a2ce165823"
+    },
+    {
+      "row_id": "fast_core:45",
+      "domain": "canary_literary",
+      "slice": "fast_core",
+      "scored_tokens": 2042,
+      "row_kl": 0.02244349,
+      "row_top1_pct": 93.6337,
+      "row_logit_hash": "5420771e47ad0c28810cd6d5c1a9784c65f088ace26a09a2163d83f97f9fc39c"
+    },
+    {
+      "row_id": "fast_core:46",
+      "domain": "canary_literary",
+      "slice": "fast_core",
+      "scored_tokens": 2000,
+      "row_kl": 0.03482632,
+      "row_top1_pct": 91.95,
+      "row_logit_hash": "1bfd8363366ff8f807be1deed941798b5582eafb0c6f6cd79c36043968ac457a"
+    },
+    {
+      "row_id": "fast_core:47",
+      "domain": "canary_literary",
+      "slice": "fast_core",
+      "scored_tokens": 2023,
+      "row_kl": 0.02506731,
+      "row_top1_pct": 92.2392,
+      "row_logit_hash": "16b66b3640b25c71d42245927239e39c5974615ddd8134d0143c65a802d5181b"
+    },
+    {
+      "row_id": "fast_core:48",
+      "domain": "canary_literary",
+      "slice": "fast_core",
+      "scored_tokens": 1936,
+      "row_kl": 0.04026649,
+      "row_top1_pct": 91.219,
+      "row_logit_hash": "8e672c692452be332b5b0a39280d630a4704e0de0ec525dd9cb3e8eea69d8e1b"
+    },
+    {
+      "row_id": "fast_core:49",
+      "domain": "canary_scientific",
+      "slice": "fast_core",
+      "scored_tokens": 1938,
+      "row_kl": 0.02554955,
+      "row_top1_pct": 94.6336,
+      "row_logit_hash": "758fb00f924c890e675db387c989a8ea851cbf2edb62e28f3b8957bc911118eb"
+    },
+    {
+      "row_id": "fast_core:50",
+      "domain": "canary_scientific",
+      "slice": "fast_core",
+      "scored_tokens": 1862,
+      "row_kl": 0.0244351,
+      "row_top1_pct": 95.811,
+      "row_logit_hash": "60dc5794616f6d3ffe087fd1214ca5c7f11eba09af8f6b7684be5968490bc97b"
+    },
+    {
+      "row_id": "fast_core:51",
+      "domain": "canary_scientific",
+      "slice": "fast_core",
+      "scored_tokens": 1885,
+      "row_kl": 0.03616542,
+      "row_top1_pct": 93.3156,
+      "row_logit_hash": "6a6c9ae37fcfff78cf3fb5e416baa40778fcb2d99b7a62dc754c8f7b6d46f7b5"
+    },
+    {
+      "row_id": "fast_core:52",
+      "domain": "canary_scientific",
+      "slice": "fast_core",
+      "scored_tokens": 1953,
+      "row_kl": 0.0397853,
+      "row_top1_pct": 92.2683,
+      "row_logit_hash": "9f7778b6a53a8c60389b0429c2c42a9854821038b622f11b01fc302ef0383522"
+    },
+    {
+      "row_id": "fast_core:53",
+      "domain": "canary_scientific",
+      "slice": "fast_core",
+      "scored_tokens": 1987,
+      "row_kl": 0.02372324,
+      "row_top1_pct": 93.4071,
+      "row_logit_hash": "81f2c4b65fc37afda1930dd336705dfc3322b99ed225bce9a9e9deaa94a18437"
+    },
+    {
+      "row_id": "fast_core:54",
+      "domain": "canary_scientific",
+      "slice": "fast_core",
+      "scored_tokens": 1964,
+      "row_kl": 0.02476715,
+      "row_top1_pct": 95.0611,
+      "row_logit_hash": "f47b8ded38f4bb4692c0317f29ca3e19f2d0676d8eb7a01e5bb868cb05464392"
+    },
+    {
+      "row_id": "fast_core:55",
+      "domain": "canary_scientific",
+      "slice": "fast_core",
+      "scored_tokens": 1784,
+      "row_kl": 0.03397468,
+      "row_top1_pct": 93.4978,
+      "row_logit_hash": "9b40d4ba9e658fcdbb5c8d0b8f78f4b1a096e652965af7989a496cf5df93f503"
+    },
+    {
+      "row_id": "fast_core:56",
+      "domain": "canary_legal",
+      "slice": "fast_core",
+      "scored_tokens": 1850,
+      "row_kl": 0.03163101,
+      "row_top1_pct": 93.4054,
+      "row_logit_hash": "3faffbbf5ddfd0c8bf4e351e869a7fe1432d2b69e5f1dd615d7674335b906663"
+    },
+    {
+      "row_id": "fast_core:57",
+      "domain": "canary_legal",
+      "slice": "fast_core",
+      "scored_tokens": 2017,
+      "row_kl": 0.03860308,
+      "row_top1_pct": 91.3733,
+      "row_logit_hash": "ca84085511aa11375c1b2c74299a51d8cc4102cf5f40af64ecafb8f4de1cd52f"
+    },
+    {
+      "row_id": "fast_core:58",
+      "domain": "canary_legal",
+      "slice": "fast_core",
+      "scored_tokens": 1867,
+      "row_kl": 0.02475527,
+      "row_top1_pct": 93.0905,
+      "row_logit_hash": "d513acf239888fff04ca35afbd2ef006c9f1882779d21732a8fad40f9f41cd37"
+    },
+    {
+      "row_id": "fast_core:59",
+      "domain": "canary_legal",
+      "slice": "fast_core",
+      "scored_tokens": 1669,
+      "row_kl": 0.03347684,
+      "row_top1_pct": 93.589,
+      "row_logit_hash": "2b63d5a075fbcc18658c3022ea370214a0a3dad42b661f84a96d19d75fa3f5f0"
+    },
+    {
+      "row_id": "fast_core:60",
+      "domain": "canary_legal",
+      "slice": "fast_core",
+      "scored_tokens": 1996,
+      "row_kl": 0.03951651,
+      "row_top1_pct": 92.4349,
+      "row_logit_hash": "06d52d0a15becdd58079991aedc83f736f14262dc18c72f535a8e67363ae7db7"
+    },
+    {
+      "row_id": "fast_core:61",
+      "domain": "canary_legal",
+      "slice": "fast_core",
+      "scored_tokens": 1935,
+      "row_kl": 0.02675168,
+      "row_top1_pct": 93.7984,
+      "row_logit_hash": "4430c07eb54b83a48ff6ba019d2ea779e321974dca379fe0501d6bb6b16dce56"
+    },
+    {
+      "row_id": "fast_core:62",
+      "domain": "canary_legal",
+      "slice": "fast_core",
+      "scored_tokens": 1894,
+      "row_kl": 0.02555221,
+      "row_top1_pct": 94.245,
+      "row_logit_hash": "50ad12b7368f1b4463fb6bed932885f26d4ca247f863e57f31108e34ed7c4abe"
+    },
+    {
+      "row_id": "fast_core:63",
+      "domain": "canary_syslogs",
+      "slice": "fast_core",
+      "scored_tokens": 2025,
+      "row_kl": 0.01856456,
+      "row_top1_pct": 95.2593,
+      "row_logit_hash": "138ceb574059a75923a175bf583632042f930c467d7699a7d851c362ddf9492a"
+    },
+    {
+      "row_id": "fast_core:64",
+      "domain": "canary_syslogs",
+      "slice": "fast_core",
+      "scored_tokens": 91,
+      "row_kl": 0.07068984,
+      "row_top1_pct": 87.9121,
+      "row_logit_hash": "1393a3455e0102e2e857bf6e06a744e59eb74ecbb816f42d7c70298fbc3d7072"
+    },
+    {
+      "row_id": "fast_core:65",
+      "domain": "canary_syslogs",
+      "slice": "fast_core",
+      "scored_tokens": 1905,
+      "row_kl": 0.01969547,
+      "row_top1_pct": 93.4383,
+      "row_logit_hash": "eed542f56215132ed26e3a34eac4c07fe3e301ff1d7bcb7e593ec39ff2c71277"
+    },
+    {
+      "row_id": "fast_core:66",
+      "domain": "canary_syslogs",
+      "slice": "fast_core",
+      "scored_tokens": 230,
+      "row_kl": 0.04578533,
+      "row_top1_pct": 94.7826,
+      "row_logit_hash": "455a5e419352c2fa3b3affc632354944ee3ce84f2d6b1e5d66fb5ad1f482e1ca"
+    },
+    {
+      "row_id": "fast_core:67",
+      "domain": "canary_syslogs",
+      "slice": "fast_core",
+      "scored_tokens": 1354,
+      "row_kl": 0.02779589,
+      "row_top1_pct": 93.7223,
+      "row_logit_hash": "2e0e71d79a89c3ea376d2c42f85681f725d7e893f7abe566a7ac37ab2005127b"
+    },
+    {
+      "row_id": "fast_core:68",
+      "domain": "canary_syslogs",
+      "slice": "fast_core",
+      "scored_tokens": 83,
+      "row_kl": 0.09140634,
+      "row_top1_pct": 91.5663,
+      "row_logit_hash": "96f0c76407cc07c62ab21dde25dc9b0578ada5d0b26ed2a453d8d08a8fe5a8e5"
+    },
+    {
+      "row_id": "fast_core:69",
+      "domain": "canary_syslogs",
+      "slice": "fast_core",
+      "scored_tokens": 1256,
+      "row_kl": 0.0243337,
+      "row_top1_pct": 93.7898,
+      "row_logit_hash": "ae0e56e6f5e1db9b2fbb3ebf098bd8ff4c991104217bf2b998b08d549735428e"
+    },
+    {
+      "row_id": "full_extension:0",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 382,
+      "row_kl": 0.00801025,
+      "row_top1_pct": 98.1675,
+      "row_logit_hash": "73069f7b32b7aea6ee6d85eb98849e2a11168a3ce398ebfcb1894f5e40c810eb"
+    },
+    {
+      "row_id": "full_extension:1",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 454,
+      "row_kl": 0.01027467,
+      "row_top1_pct": 95.5947,
+      "row_logit_hash": "bb692fe878b8a47e4b03a89569cc6ce4db0ee6fe61a2c4051fc1d2c1e2a48984"
+    },
+    {
+      "row_id": "full_extension:2",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 1159,
+      "row_kl": 0.0065229,
+      "row_top1_pct": 96.8076,
+      "row_logit_hash": "81952633b960da9129440a2a80ab4baf0fa95a5bdae88fc57bb767cf0c907f17"
+    },
+    {
+      "row_id": "full_extension:3",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 451,
+      "row_kl": 0.00889331,
+      "row_top1_pct": 94.9002,
+      "row_logit_hash": "3b57a851c0868371208287a577cd3a98c8c161b7859104dced8828cbecb51a23"
+    },
+    {
+      "row_id": "full_extension:4",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 595,
+      "row_kl": 0.00892436,
+      "row_top1_pct": 95.6303,
+      "row_logit_hash": "4f58b59ac089478331849124f17d3fcd3fd415dc54635355cc0baf57fe44f907"
+    },
+    {
+      "row_id": "full_extension:5",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 591,
+      "row_kl": 0.00913085,
+      "row_top1_pct": 95.9391,
+      "row_logit_hash": "5e9d197d02186675243644609d4a229a3398f35bc0088ff7ef37625a5b50e460"
+    },
+    {
+      "row_id": "full_extension:6",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 552,
+      "row_kl": 0.00744423,
+      "row_top1_pct": 97.6449,
+      "row_logit_hash": "bc342db76e594ff40dd1d12ec7a7b35472c039b4beed225931c9cc2b533e5deb"
+    },
+    {
+      "row_id": "full_extension:7",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 390,
+      "row_kl": 0.00669399,
+      "row_top1_pct": 98.4615,
+      "row_logit_hash": "e65e6e1f34f0efca48eb48c9dd7554f3f015753c0c06989507ff65ffca206000"
+    },
+    {
+      "row_id": "full_extension:8",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 396,
+      "row_kl": 0.0087448,
+      "row_top1_pct": 94.4444,
+      "row_logit_hash": "10b6aab5467c4a59843d15daeb37cbfc77009620fef5e7b878e1ddb9ea1bc5f2"
+    },
+    {
+      "row_id": "full_extension:9",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 288,
+      "row_kl": 0.00816332,
+      "row_top1_pct": 95.8333,
+      "row_logit_hash": "794a902bec72257cd71b6753490f2a17bef7c965f57b2548457e06410abc9bf2"
+    },
+    {
+      "row_id": "full_extension:10",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 352,
+      "row_kl": 0.00740424,
+      "row_top1_pct": 95.7386,
+      "row_logit_hash": "5c4527d26d8ff19b211a6cd7fa1144a1d69b14a51d8a7d21fa5a1a5ad504c7db"
+    },
+    {
+      "row_id": "full_extension:11",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 207,
+      "row_kl": 0.01844473,
+      "row_top1_pct": 92.7536,
+      "row_logit_hash": "84417c8efc8febefedc6c0bf0c41be3e2332c81709b7acad86c2397e466dea17"
+    },
+    {
+      "row_id": "full_extension:12",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 291,
+      "row_kl": 0.01600502,
+      "row_top1_pct": 94.5017,
+      "row_logit_hash": "0d71c9b604ad86cdebb98fc54fabcb1cceed3d3d46a617dfeb49eb403def5ff0"
+    },
+    {
+      "row_id": "full_extension:13",
+      "domain": "agentic",
+      "slice": "full_extension",
+      "scored_tokens": 156,
+      "row_kl": 0.01463197,
+      "row_top1_pct": 94.8718,
+      "row_logit_hash": "f2d608d5093a66ded2dbb324ec16f42f05b9ea526ecb430b15ea0b95c3cdaae1"
+    },
+    {
+      "row_id": "full_extension:14",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 333,
+      "row_kl": 0.1051915,
+      "row_top1_pct": 74.7748,
+      "row_logit_hash": "7fde507bec4e49ba9c148e9867ef62c7e41d7c8fcc2dec5f8aa9dd7af47a8630"
+    },
+    {
+      "row_id": "full_extension:15",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 867,
+      "row_kl": 0.05352555,
+      "row_top1_pct": 94.4637,
+      "row_logit_hash": "aba5d88294802190d3c62309f003df30822c20c22022f004a45eb284c3c8b169"
+    },
+    {
+      "row_id": "full_extension:16",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 670,
+      "row_kl": 0.09597979,
+      "row_top1_pct": 81.0448,
+      "row_logit_hash": "dbe859ae72bcca2a6c7a638f2dded460d41c64fe8dbad6a1f156bd36a5c0c4e2"
+    },
+    {
+      "row_id": "full_extension:17",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 856,
+      "row_kl": 0.06512766,
+      "row_top1_pct": 91.9393,
+      "row_logit_hash": "3c1c378be7f9fae12fbff89d8a17e81dcf265f2681547843927da0479cdccd56"
+    },
+    {
+      "row_id": "full_extension:18",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 578,
+      "row_kl": 0.05407227,
+      "row_top1_pct": 84.2561,
+      "row_logit_hash": "c727167928fbac765eeb688387502b0a0fac51bb497bb247c88d7dd52c1e6ccf"
+    },
+    {
+      "row_id": "full_extension:19",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 591,
+      "row_kl": 0.0844923,
+      "row_top1_pct": 70.8968,
+      "row_logit_hash": "0a9f0f1b54e7b8e515fc1d13cc34ad8e878e5d87b95854f91f4faa6f0c7fb3e9"
+    },
+    {
+      "row_id": "full_extension:20",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 740,
+      "row_kl": 0.03455942,
+      "row_top1_pct": 82.027,
+      "row_logit_hash": "f5e5621d6a875bd4f9b810f4228b4128c6235faf2c10c66bd12ee62ab9dfeb28"
+    },
+    {
+      "row_id": "full_extension:21",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 733,
+      "row_kl": 0.13675512,
+      "row_top1_pct": 79.809,
+      "row_logit_hash": "df6fa211775fa300cd7753ba31fd8373f6db38276d17b2856fec79954ebd7841"
+    },
+    {
+      "row_id": "full_extension:22",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 759,
+      "row_kl": 0.04798152,
+      "row_top1_pct": 83.2675,
+      "row_logit_hash": "58ff7b5008c8a06190e83a461d2fddfc4d4dee6b8049ed1073a5110947ff44a5"
+    },
+    {
+      "row_id": "full_extension:23",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 727,
+      "row_kl": 0.10331405,
+      "row_top1_pct": 82.5309,
+      "row_logit_hash": "c344e90b2f16deb3bf887fb5faa8097d4ac44bab36f171edf584785623798bfe"
+    },
+    {
+      "row_id": "full_extension:24",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 743,
+      "row_kl": 0.11614591,
+      "row_top1_pct": 81.8304,
+      "row_logit_hash": "b7e1a0c7ee57d7cad7147da6f0afdebe57323a2ad645582c8b55ed663a6cedcf"
+    },
+    {
+      "row_id": "full_extension:25",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 762,
+      "row_kl": 0.12669351,
+      "row_top1_pct": 79.6588,
+      "row_logit_hash": "27e6fd225c7da0f45004f20603e7946b851ef95bcd904f3d48be9d89a86907be"
+    },
+    {
+      "row_id": "full_extension:26",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 461,
+      "row_kl": 0.10795284,
+      "row_top1_pct": 83.2972,
+      "row_logit_hash": "37a500ac12661c53fc8f281bd7fbeffdd4de708597468b1cf43a38308344bab7"
+    },
+    {
+      "row_id": "full_extension:27",
+      "domain": "realmark_sessions",
+      "slice": "full_extension",
+      "scored_tokens": 888,
+      "row_kl": 0.05820344,
+      "row_top1_pct": 93.1306,
+      "row_logit_hash": "6e6c5a37f29c1c89c279ccb74f85f4a61c479d75607f1b0f31c150760813a30d"
+    },
+    {
+      "row_id": "full_extension:28",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 79,
+      "row_kl": 0.09815613,
+      "row_top1_pct": 92.4051,
+      "row_logit_hash": "fca4fce8229ff991629f99653c67268967dd54e0705ff4ff11d9b559fc9ba5de"
+    },
+    {
+      "row_id": "full_extension:29",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 165,
+      "row_kl": 0.15832034,
+      "row_top1_pct": 82.4242,
+      "row_logit_hash": "ea2a2e5eb3dd6861c2bf06736f47c93fffac1e02dde0a79f65160c0f9d901f75"
+    },
+    {
+      "row_id": "full_extension:30",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 156,
+      "row_kl": 0.18107025,
+      "row_top1_pct": 81.4103,
+      "row_logit_hash": "e2c245f63ea70f3ed06c2441dff1ea250e430176ea933e9261e408b17d763005"
+    },
+    {
+      "row_id": "full_extension:31",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 98,
+      "row_kl": 0.06579113,
+      "row_top1_pct": 95.9184,
+      "row_logit_hash": "89b01ea8310a11e9744c3151846b34a591ba41a846115ccabcf05e853d00931d"
+    },
+    {
+      "row_id": "full_extension:32",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 525,
+      "row_kl": 0.04740811,
+      "row_top1_pct": 96.0,
+      "row_logit_hash": "9d53423d6371d8894e53b41df26fb5e679f2a43886a13eaf8c0dc539dc3b9709"
+    },
+    {
+      "row_id": "full_extension:33",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 1176,
+      "row_kl": 0.2087997,
+      "row_top1_pct": 89.5408,
+      "row_logit_hash": "a279d08d56c792fce5f4864e21b5bea1f0739dce53586567999b289d08df6aaa"
+    },
+    {
+      "row_id": "full_extension:34",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 216,
+      "row_kl": 0.02087784,
+      "row_top1_pct": 97.2222,
+      "row_logit_hash": "cb829585c5611725b67e42476e1965ca0de4915b7a1494cc587f1de79e6a80cf"
+    },
+    {
+      "row_id": "full_extension:35",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 209,
+      "row_kl": 0.03307491,
+      "row_top1_pct": 96.6507,
+      "row_logit_hash": "83b1b99669d6e5992f6306de39ccea5d3ba8e346e3a0ef7a636adf734acf7b52"
+    },
+    {
+      "row_id": "full_extension:36",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 619,
+      "row_kl": 0.01119157,
+      "row_top1_pct": 99.0307,
+      "row_logit_hash": "2f44ef137b1435dae7da10de9b237f3d68535796f6ef0a77e8309b40db7016ef"
+    },
+    {
+      "row_id": "full_extension:37",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 280,
+      "row_kl": 0.08264137,
+      "row_top1_pct": 90.3571,
+      "row_logit_hash": "0b9b90ce37684b9dced8d2f84177340c1a0a4bc321984ba6b6773aef4c08abbe"
+    },
+    {
+      "row_id": "full_extension:38",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 245,
+      "row_kl": 0.20644242,
+      "row_top1_pct": 88.5714,
+      "row_logit_hash": "ad57e6c98f91bfb6f3fb40504cb32740a07f6e60f4a53693f287a9e797f479c0"
+    },
+    {
+      "row_id": "full_extension:39",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 107,
+      "row_kl": 0.06098939,
+      "row_top1_pct": 95.3271,
+      "row_logit_hash": "5bf62b6fe9e40b24aa913ae879efd63f5832510eb9c75e10f9819f8ba8c46909"
+    },
+    {
+      "row_id": "full_extension:40",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 80,
+      "row_kl": 0.06166061,
+      "row_top1_pct": 97.5,
+      "row_logit_hash": "27ed06443be5ebcb194983d6dbff511736fe198b3a62f1550f8a93091480541d"
+    },
+    {
+      "row_id": "full_extension:41",
+      "domain": "code",
+      "slice": "full_extension",
+      "scored_tokens": 84,
+      "row_kl": 0.07182532,
+      "row_top1_pct": 95.2381,
+      "row_logit_hash": "9ab771aa524f243a2773a9112cedd3735ce7f9005189cf5c3079585a2c2c2e27"
+    },
+    {
+      "row_id": "full_extension:42",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 435,
+      "row_kl": 0.00874212,
+      "row_top1_pct": 97.2414,
+      "row_logit_hash": "73122d8b26ba2553d3081a3b2618d9b450d0737bce5d9d666c5784746a8a4224"
+    },
+    {
+      "row_id": "full_extension:43",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 219,
+      "row_kl": 0.00564456,
+      "row_top1_pct": 99.0868,
+      "row_logit_hash": "25ce0a346d7f41e3fb670e3d72124d6e7dc3f4ceada248c3420095a5cdeaf9e2"
+    },
+    {
+      "row_id": "full_extension:44",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 874,
+      "row_kl": 0.00544796,
+      "row_top1_pct": 98.3982,
+      "row_logit_hash": "46f99bd2782c2a2ba1ea3dbc039e6cf6979023ef32ca1f16e104380a477bdb20"
+    },
+    {
+      "row_id": "full_extension:45",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 724,
+      "row_kl": 0.00335091,
+      "row_top1_pct": 98.4807,
+      "row_logit_hash": "cca8ac32294fc10698d0998853497ca01bf4fa65004f80f1846cce1c6f4705dd"
+    },
+    {
+      "row_id": "full_extension:46",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 140,
+      "row_kl": 0.00313897,
+      "row_top1_pct": 99.2857,
+      "row_logit_hash": "572c7a0f3a54c8f09f837b63a532e19d47c06bdb3d28d8827fd2b4a037d97dbe"
+    },
+    {
+      "row_id": "full_extension:47",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 206,
+      "row_kl": 0.07282685,
+      "row_top1_pct": 99.0291,
+      "row_logit_hash": "3a2fd0024b72c929dc77c24afd1433c108278a07a43204a0ae8625aa9d39cd27"
+    },
+    {
+      "row_id": "full_extension:48",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 616,
+      "row_kl": 0.01239398,
+      "row_top1_pct": 96.7532,
+      "row_logit_hash": "10d510135c267074a8440d187f5713e1588a5be5579f141729d333a37e43cd9c"
+    },
+    {
+      "row_id": "full_extension:49",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 430,
+      "row_kl": 0.00694248,
+      "row_top1_pct": 98.6047,
+      "row_logit_hash": "ffad635607ddc0b341ccf635bd5a20e6818e54d18028dfe90ab8b66c796ec8de"
+    },
+    {
+      "row_id": "full_extension:50",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 163,
+      "row_kl": 0.00539463,
+      "row_top1_pct": 98.773,
+      "row_logit_hash": "abc7d1566b7fa877b755a34785d9361c82d46c346cf2c20e19ddf984ed73e86c"
+    },
+    {
+      "row_id": "full_extension:51",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 263,
+      "row_kl": 0.00442777,
+      "row_top1_pct": 99.6198,
+      "row_logit_hash": "284660594107d536b6e0ab004f10023fd3cbc80f21176b6af24f7136d131596f"
+    },
+    {
+      "row_id": "full_extension:52",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 241,
+      "row_kl": 0.00893715,
+      "row_top1_pct": 99.5851,
+      "row_logit_hash": "01caacbdffa04edccedf5985af41f73f7cdcf9ac79d56fd7e8fb0207bb6d3ac0"
+    },
+    {
+      "row_id": "full_extension:53",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 133,
+      "row_kl": 0.01091848,
+      "row_top1_pct": 98.4962,
+      "row_logit_hash": "eb516c062ea620842f145fbf79dab63bdba97ff2da94f8cb9f44e4176e65e812"
+    },
+    {
+      "row_id": "full_extension:54",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 317,
+      "row_kl": 0.00597234,
+      "row_top1_pct": 98.4227,
+      "row_logit_hash": "dccf10d2dfd9d671ed0ce368641c70cc9e4a32ffb7f5c9ed65727474b265fb29"
+    },
+    {
+      "row_id": "full_extension:55",
+      "domain": "reasoning",
+      "slice": "full_extension",
+      "scored_tokens": 295,
+      "row_kl": 0.01028757,
+      "row_top1_pct": 98.9831,
+      "row_logit_hash": "30b6ec28227b4a2c1442eecb52da50894ca28ebfbe33a78b61adaf2bcc689e03"
+    },
+    {
+      "row_id": "full_extension:56",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 286,
+      "row_kl": 0.04022788,
+      "row_top1_pct": 92.6573,
+      "row_logit_hash": "2ab1587d65e277d683ff7a2a8ba7ca62b08931142b1a493af17d7b86e0c8b809"
+    },
+    {
+      "row_id": "full_extension:57",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 200,
+      "row_kl": 0.01435641,
+      "row_top1_pct": 94.0,
+      "row_logit_hash": "cc863fa14054af5c2df55cc3be123eec11817da4917bc9ce908f3c0e5d3ae47a"
+    },
+    {
+      "row_id": "full_extension:58",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 228,
+      "row_kl": 0.09040107,
+      "row_top1_pct": 90.7895,
+      "row_logit_hash": "1494c4507647529e5b9da9ed0c6b631ad57bbc6e6a00ce2dd0bd05152afb1f19"
+    },
+    {
+      "row_id": "full_extension:59",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 333,
+      "row_kl": 0.02737138,
+      "row_top1_pct": 90.0901,
+      "row_logit_hash": "d97b9560d1a7c3824e68ab2d5a67201cb0c1e74fd890f397a931137454cd617d"
+    },
+    {
+      "row_id": "full_extension:60",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 187,
+      "row_kl": 0.05699677,
+      "row_top1_pct": 89.8396,
+      "row_logit_hash": "09cd27aa9ac2f94e346506fb02396dcb762214310c12518558f6a48bd45ec641"
+    },
+    {
+      "row_id": "full_extension:61",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 890,
+      "row_kl": 0.04809774,
+      "row_top1_pct": 92.2472,
+      "row_logit_hash": "7702e77d285472e0fac075408a080d7105e7cc82d8e9fd59b88c3488ae027d71"
+    },
+    {
+      "row_id": "full_extension:62",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 851,
+      "row_kl": 0.02197232,
+      "row_top1_pct": 93.1845,
+      "row_logit_hash": "6dd13c5cc1ff5f32a8d57bd6ec00db5110a21a8c2acd99599569b21d16928861"
+    },
+    {
+      "row_id": "full_extension:63",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 762,
+      "row_kl": 0.00988093,
+      "row_top1_pct": 95.8005,
+      "row_logit_hash": "19c54e9c2918027ce843f556f614327625f8f3fffdc3a1b368778d36f8720369"
+    },
+    {
+      "row_id": "full_extension:64",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 500,
+      "row_kl": 0.08985255,
+      "row_top1_pct": 93.0,
+      "row_logit_hash": "6011b94f3bbb6d3b3825b3bfc4e32ee459bbdffffc14633f608f014fc7fb9643"
+    },
+    {
+      "row_id": "full_extension:65",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 681,
+      "row_kl": 0.03802603,
+      "row_top1_pct": 93.3921,
+      "row_logit_hash": "70465057dd8955d26f3fad59f5ec75d5a1a65ac157e74420c34c30b9ce8edde1"
+    },
+    {
+      "row_id": "full_extension:66",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 1483,
+      "row_kl": 0.02589919,
+      "row_top1_pct": 93.4592,
+      "row_logit_hash": "06a1a1f21c572f31b1e7e3f4d3ba23fc788a57d6982e0bb234764e5820897292"
+    },
+    {
+      "row_id": "full_extension:67",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 503,
+      "row_kl": 0.01955376,
+      "row_top1_pct": 94.2346,
+      "row_logit_hash": "18f0edc63f8013ef0aa2a6adc81bcb7d21ef1c49083ac8fdd71de61ee2139db4"
+    },
+    {
+      "row_id": "full_extension:68",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 794,
+      "row_kl": 0.02011732,
+      "row_top1_pct": 93.8287,
+      "row_logit_hash": "e44129ceabee796469f72bdb7c448c09cb6fd59806d165443b02436cddce3a5d"
+    },
+    {
+      "row_id": "full_extension:69",
+      "domain": "prose",
+      "slice": "full_extension",
+      "scored_tokens": 194,
+      "row_kl": 0.07337976,
+      "row_top1_pct": 89.1753,
+      "row_logit_hash": "48ba21de11bf568bdb3463065ecc8db8a6937d878df31cb0db13d3be68f7f32b"
+    },
+    {
+      "row_id": "full_extension:70",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 283,
+      "row_kl": 0.02885578,
+      "row_top1_pct": 85.5124,
+      "row_logit_hash": "42461d29d530e0ebd8f20f90ff774e1f4331ec845b1be9cacb4f3214f7b9b87a"
+    },
+    {
+      "row_id": "full_extension:71",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 326,
+      "row_kl": 0.06400394,
+      "row_top1_pct": 87.7301,
+      "row_logit_hash": "e9c77517d42f10cfd2ce9d3a8347f44496d12eddb647eb6037809303f4131f7b"
+    },
+    {
+      "row_id": "full_extension:72",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 377,
+      "row_kl": 0.02796528,
+      "row_top1_pct": 90.7162,
+      "row_logit_hash": "c095ad44088bc54f0ce0cea487f2b7d0bb408117179746fc36f948d72c418952"
+    },
+    {
+      "row_id": "full_extension:73",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 899,
+      "row_kl": 0.03930934,
+      "row_top1_pct": 90.8788,
+      "row_logit_hash": "50dcca245896cfe3201b13a69daf25d4c39b2c8c484fd188c888890ec0007c64"
+    },
+    {
+      "row_id": "full_extension:74",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 631,
+      "row_kl": 0.05192983,
+      "row_top1_pct": 91.2837,
+      "row_logit_hash": "be83a4e57504a843001d9d5835ff873ff459db7d1757d21c71d297b60e82fcfa"
+    },
+    {
+      "row_id": "full_extension:75",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 912,
+      "row_kl": 0.03061521,
+      "row_top1_pct": 93.0921,
+      "row_logit_hash": "79f1f1d9059af67cc83a9f3419591f3af25736e3d64811655a062aad696aa3a3"
+    },
+    {
+      "row_id": "full_extension:76",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 514,
+      "row_kl": 0.02413807,
+      "row_top1_pct": 93.5798,
+      "row_logit_hash": "1a4663e7b6049b3131b736d8a680aea5827b363beda07eb93f2e7527c70b9608"
+    },
+    {
+      "row_id": "full_extension:77",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 1111,
+      "row_kl": 0.0287294,
+      "row_top1_pct": 92.7093,
+      "row_logit_hash": "c177e655a3d4f99cba9011f4f828845d0a114d83ea4c717a95c2450dd0159bf2"
+    },
+    {
+      "row_id": "full_extension:78",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 165,
+      "row_kl": 0.06126001,
+      "row_top1_pct": 87.2727,
+      "row_logit_hash": "cbf8d41c00abd44a02d265ba0f64f10a7ef8fdf19fcf4d5c585fdfb4c3d876c8"
+    },
+    {
+      "row_id": "full_extension:79",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 483,
+      "row_kl": 0.05226998,
+      "row_top1_pct": 90.4762,
+      "row_logit_hash": "7586874cb92f9416cda9bce66c73ef5023bcc2f703a8246cc32b8bcdd220315f"
+    },
+    {
+      "row_id": "full_extension:80",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 1902,
+      "row_kl": 0.04577394,
+      "row_top1_pct": 88.0652,
+      "row_logit_hash": "253c2e288809c5f24748c8f079323d911e77a4b0b4c1b089eb91d8715b62091f"
+    },
+    {
+      "row_id": "full_extension:81",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 1933,
+      "row_kl": 0.0433312,
+      "row_top1_pct": 90.7915,
+      "row_logit_hash": "f3b53d1b2e39c127a3331aa3d3da1a370e5b8920af7c0e1969542224f431ecc9"
+    },
+    {
+      "row_id": "full_extension:82",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 498,
+      "row_kl": 0.04045808,
+      "row_top1_pct": 91.1647,
+      "row_logit_hash": "69644853a575881a24f5e979fa51c3ced57682333b6605ff0905952543dadd56"
+    },
+    {
+      "row_id": "full_extension:83",
+      "domain": "multilingual",
+      "slice": "full_extension",
+      "scored_tokens": 261,
+      "row_kl": 0.06955916,
+      "row_top1_pct": 90.4215,
+      "row_logit_hash": "099711425ccdfd42385fc93ba77be5dc3c9f5cf78b0faed26e4746550a69b26a"
+    },
+    {
+      "row_id": "full_extension:84",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 2015,
+      "row_kl": 0.02159929,
+      "row_top1_pct": 93.3002,
+      "row_logit_hash": "ab88ec9b925d59839badaa60afb70fa0ff7c3bbcc088ed67db1855c02245ca29"
+    },
+    {
+      "row_id": "full_extension:85",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 1838,
+      "row_kl": 0.0281591,
+      "row_top1_pct": 91.5125,
+      "row_logit_hash": "c07727245ecbcfddec40d0f3ab9a065c34471b6d0ae3f95c5856ab617fe5c5e5"
+    },
+    {
+      "row_id": "full_extension:86",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 1943,
+      "row_kl": 0.02415403,
+      "row_top1_pct": 92.0226,
+      "row_logit_hash": "1aa128b4185a13c8139736ff80fadd3e2e606042f6ecc8ac1db8b55aecaa841a"
+    },
+    {
+      "row_id": "full_extension:87",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 1935,
+      "row_kl": 0.03116201,
+      "row_top1_pct": 91.5762,
+      "row_logit_hash": "6f8278bf1ab05bde117349d0342fecc99e7ebe6b444f74138b1f813d88bf636d"
+    },
+    {
+      "row_id": "full_extension:88",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 1899,
+      "row_kl": 0.03138437,
+      "row_top1_pct": 90.9953,
+      "row_logit_hash": "a53617d73899630a23a4d59e14e8b7c7aa49a007dd36f91f543b40528bdcf8a6"
+    },
+    {
+      "row_id": "full_extension:89",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 1912,
+      "row_kl": 0.03131075,
+      "row_top1_pct": 90.5858,
+      "row_logit_hash": "601feee9dc7537d43018a1af932f635f9ccca68be8a3418983a9c21a334837b1"
+    },
+    {
+      "row_id": "full_extension:90",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 2037,
+      "row_kl": 0.02868711,
+      "row_top1_pct": 91.5071,
+      "row_logit_hash": "6c775ccd93972af04b035eb23846caec69c19e7b0e6d9292a425439655f05a6a"
+    },
+    {
+      "row_id": "full_extension:91",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 1868,
+      "row_kl": 0.03529503,
+      "row_top1_pct": 90.7388,
+      "row_logit_hash": "f084fca905a06e809de1abad497b38b780685c2eb10445917c8debcb2fe1c5da"
+    },
+    {
+      "row_id": "full_extension:92",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 1900,
+      "row_kl": 0.02571263,
+      "row_top1_pct": 94.2632,
+      "row_logit_hash": "df94453d1612eb393b4a83e4b2a877ad8b05c09d896341bc9348016523508b17"
+    },
+    {
+      "row_id": "full_extension:93",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 1942,
+      "row_kl": 0.03108372,
+      "row_top1_pct": 91.6581,
+      "row_logit_hash": "65a99ef42061d5b0821d7e516818e5aad90af5c02c083c1c68688fdc0d2363f6"
+    },
+    {
+      "row_id": "full_extension:94",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 2046,
+      "row_kl": 0.03295805,
+      "row_top1_pct": 92.2287,
+      "row_logit_hash": "6511a5887c383b044493c43d2fac8100a2625f6134fefaa7c218e79f11fdc020"
+    },
+    {
+      "row_id": "full_extension:95",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 1930,
+      "row_kl": 0.02969831,
+      "row_top1_pct": 92.9016,
+      "row_logit_hash": "6a327e23d6d2eb293478eeea5095d566a4df6af7cd1d2928ec251db57c11e5c5"
+    },
+    {
+      "row_id": "full_extension:96",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 1902,
+      "row_kl": 0.03113076,
+      "row_top1_pct": 91.2723,
+      "row_logit_hash": "7df82e0de739d4abe84391a37a014de8b3f83e5b39362d65d2542503517aa1ec"
+    },
+    {
+      "row_id": "full_extension:97",
+      "domain": "canary_literary",
+      "slice": "full_extension",
+      "scored_tokens": 1955,
+      "row_kl": 0.02509366,
+      "row_top1_pct": 92.5831,
+      "row_logit_hash": "933cd3202395283ad16086dbb7fada572beef730171621dee7d85d30080e7cef"
+    },
+    {
+      "row_id": "full_extension:98",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1929,
+      "row_kl": 0.01669231,
+      "row_top1_pct": 95.8009,
+      "row_logit_hash": "6501de1fea01a5975ea1e38988e9d9a3f91abb0f7d16c4ed85852cc2e0dc8629"
+    },
+    {
+      "row_id": "full_extension:99",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1966,
+      "row_kl": 0.02968497,
+      "row_top1_pct": 95.7274,
+      "row_logit_hash": "df15afb34cbb221ed052d060f090926ab7953a927fbcc033ffd743bfef2fc5c6"
+    },
+    {
+      "row_id": "full_extension:100",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1842,
+      "row_kl": 0.0231724,
+      "row_top1_pct": 93.051,
+      "row_logit_hash": "42bbcc69500e148b58b2c5a79dc29c905517b455cf6d71f01a2cba07e976c51c"
+    },
+    {
+      "row_id": "full_extension:101",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1981,
+      "row_kl": 0.01871902,
+      "row_top1_pct": 94.6996,
+      "row_logit_hash": "66a51d3f00590cd61244a18224f85dabf55e45319db1c68f5573aa7ae44fbfde"
+    },
+    {
+      "row_id": "full_extension:102",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1547,
+      "row_kl": 0.04049808,
+      "row_top1_pct": 91.9198,
+      "row_logit_hash": "4734d4c697075edf8e558c2df52b268921f72d9a654b75157c201c96af421b39"
+    },
+    {
+      "row_id": "full_extension:103",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1959,
+      "row_kl": 0.03475891,
+      "row_top1_pct": 92.343,
+      "row_logit_hash": "4b34a0b850e2f0c2cede16c1ff997249c0a7d2ee82fe7f1495f2a51489bffedd"
+    },
+    {
+      "row_id": "full_extension:104",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1826,
+      "row_kl": 0.02595011,
+      "row_top1_pct": 93.8116,
+      "row_logit_hash": "c085fc45df14246a953c8a450b6cfd9645e6bbbac585e97ab1333a1abf737e5d"
+    },
+    {
+      "row_id": "full_extension:105",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1451,
+      "row_kl": 0.02573317,
+      "row_top1_pct": 92.6947,
+      "row_logit_hash": "f018c1fb5309a817f0895e19ec71273f33b4906c7693581bde02b6666f5be86f"
+    },
+    {
+      "row_id": "full_extension:106",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1903,
+      "row_kl": 0.02881196,
+      "row_top1_pct": 92.0652,
+      "row_logit_hash": "43c1a843455bcc0ccc5eacdc566576f062a7f32a0447067d3339dcfeb0542606"
+    },
+    {
+      "row_id": "full_extension:107",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 2000,
+      "row_kl": 0.05503775,
+      "row_top1_pct": 92.15,
+      "row_logit_hash": "271c556fafd36cab0a17f34426f11e2c947f057e1904b463a0284cbf4dcfede6"
+    },
+    {
+      "row_id": "full_extension:108",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1972,
+      "row_kl": 0.03226497,
+      "row_top1_pct": 92.7992,
+      "row_logit_hash": "96425e31ced3e433688011ca25f91e3b4b640c80a0390774c20856da220170b5"
+    },
+    {
+      "row_id": "full_extension:109",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1967,
+      "row_kl": 0.03102302,
+      "row_top1_pct": 92.3233,
+      "row_logit_hash": "8d2638e080976c195ac973cf04b1b2b294780965ad6451523194dceedb2b9980"
+    },
+    {
+      "row_id": "full_extension:110",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1601,
+      "row_kl": 0.03224111,
+      "row_top1_pct": 92.2548,
+      "row_logit_hash": "4e6528ae1bf01b9afc62b12de708e0998e00d3649025c917a7b111a454a0ac05"
+    },
+    {
+      "row_id": "full_extension:111",
+      "domain": "canary_scientific",
+      "slice": "full_extension",
+      "scored_tokens": 1905,
+      "row_kl": 0.02571218,
+      "row_top1_pct": 93.0709,
+      "row_logit_hash": "48a22ed7b0c634d7101695f51d80feaefc5dd84c6d7a776e59b081b91bd76eb3"
+    },
+    {
+      "row_id": "full_extension:112",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 1851,
+      "row_kl": 0.05209386,
+      "row_top1_pct": 90.8158,
+      "row_logit_hash": "7f10936c4effabd84fa2e6d456a69b266f91688b840c799c7af2ee74c5720b3d"
+    },
+    {
+      "row_id": "full_extension:113",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 1944,
+      "row_kl": 0.02710624,
+      "row_top1_pct": 94.2387,
+      "row_logit_hash": "cedc193e7f37af8c55aec27510c47bfcc074e6eee363701dc02356937e7c3999"
+    },
+    {
+      "row_id": "full_extension:114",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 2013,
+      "row_kl": 0.05074277,
+      "row_top1_pct": 90.2136,
+      "row_logit_hash": "3d0e58e0741ce58987911632139da9d1112963d50d93634eccffee4eb5d7a35f"
+    },
+    {
+      "row_id": "full_extension:115",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 1793,
+      "row_kl": 0.04149443,
+      "row_top1_pct": 92.8054,
+      "row_logit_hash": "f933873b1fc72e6393fc11f584eea6231c0fe85721f6ce3f3fa38893e3d3067c"
+    },
+    {
+      "row_id": "full_extension:116",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 1129,
+      "row_kl": 0.03789339,
+      "row_top1_pct": 93.0912,
+      "row_logit_hash": "feab78f0391b9f5627b41132181f19c1e96844e797ea58807f150cfa019001ca"
+    },
+    {
+      "row_id": "full_extension:117",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 1879,
+      "row_kl": 0.0278443,
+      "row_top1_pct": 93.1346,
+      "row_logit_hash": "c45991403973e359d1e9189a5b4074d60546a2789ab29d9aeb5fee8dfad31bb6"
+    },
+    {
+      "row_id": "full_extension:118",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 1223,
+      "row_kl": 0.02806157,
+      "row_top1_pct": 92.314,
+      "row_logit_hash": "0ac64ad67275a60f4b761cc2e25678ade6fdbc4349ffec3be79f4df47c1fd823"
+    },
+    {
+      "row_id": "full_extension:119",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 1450,
+      "row_kl": 0.03837447,
+      "row_top1_pct": 94.9655,
+      "row_logit_hash": "76e0c810ff0f421fe3b06864eb12b87e6b2f7d16e2240bd09909ddff8d46a0cd"
+    },
+    {
+      "row_id": "full_extension:120",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 1916,
+      "row_kl": 0.02857217,
+      "row_top1_pct": 92.9541,
+      "row_logit_hash": "5ee7f541eb91164a48592c34f54cf555ca9b566999d60273da7f1de170362135"
+    },
+    {
+      "row_id": "full_extension:121",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 2020,
+      "row_kl": 0.02639517,
+      "row_top1_pct": 94.3564,
+      "row_logit_hash": "317e6c3d486df2bd79c1a0cde607d94f7837a11555ff3db6603f195a838330bb"
+    },
+    {
+      "row_id": "full_extension:122",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 1805,
+      "row_kl": 0.02534705,
+      "row_top1_pct": 94.2936,
+      "row_logit_hash": "1a134484b5e88932b1efeb2eea3a1babacf97465f53e46b724778ada95f338cf"
+    },
+    {
+      "row_id": "full_extension:123",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 1823,
+      "row_kl": 0.02525533,
+      "row_top1_pct": 95.3922,
+      "row_logit_hash": "425f10eaaccfc47b7d450cd20daa7e8b2094ed86963f567abf0b9e01ee4292b1"
+    },
+    {
+      "row_id": "full_extension:124",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 1959,
+      "row_kl": 0.02411669,
+      "row_top1_pct": 94.1807,
+      "row_logit_hash": "7c8ed32c430bfed23ae885a8e3eb7e515fd658edac0ea12db8ea5e450f883485"
+    },
+    {
+      "row_id": "full_extension:125",
+      "domain": "canary_legal",
+      "slice": "full_extension",
+      "scored_tokens": 2019,
+      "row_kl": 0.03276752,
+      "row_top1_pct": 94.5022,
+      "row_logit_hash": "5e1516ec4b603b6f771eb4fdb31fcaddc7d3038a335e1f61b373f89b49c4db96"
+    },
+    {
+      "row_id": "full_extension:126",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 179,
+      "row_kl": 0.0343112,
+      "row_top1_pct": 93.8547,
+      "row_logit_hash": "3896340de2cb62c5729a0708c66c6c1bbca337f9e34c36d62041e2684da4ff41"
+    },
+    {
+      "row_id": "full_extension:127",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 1259,
+      "row_kl": 0.04048852,
+      "row_top1_pct": 92.8515,
+      "row_logit_hash": "8873418e9ce80230453b2723a3747e274d445fcbfc10ef701d62e091fb1a9166"
+    },
+    {
+      "row_id": "full_extension:128",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 256,
+      "row_kl": 0.04002878,
+      "row_top1_pct": 94.1406,
+      "row_logit_hash": "52f38f67a5191d88238cf5138621b3348c84aeb15f3be5ef138f3c62895a3cfb"
+    },
+    {
+      "row_id": "full_extension:129",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 1947,
+      "row_kl": 0.01786031,
+      "row_top1_pct": 95.0693,
+      "row_logit_hash": "7351951df8e74f9765844663d736742e487ee2565944be78c8454aeb18701e69"
+    },
+    {
+      "row_id": "full_extension:130",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 505,
+      "row_kl": 0.01755767,
+      "row_top1_pct": 98.2178,
+      "row_logit_hash": "f9ae7d1596dcc95a6befbd68150b0040f36ac3e1a1e10c06935d759bcc9d5360"
+    },
+    {
+      "row_id": "full_extension:131",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 1127,
+      "row_kl": 0.0373578,
+      "row_top1_pct": 90.5058,
+      "row_logit_hash": "db8e649d4f28d93d5e459f14869d5fa844e0f43ac4eb1dac3f2873dd3118cb6d"
+    },
+    {
+      "row_id": "full_extension:132",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 1994,
+      "row_kl": 0.01723325,
+      "row_top1_pct": 93.8816,
+      "row_logit_hash": "19cccccbafb2e6d87361b407e1c5fbd23ec799e529c141c54abc915b31ece90d"
+    },
+    {
+      "row_id": "full_extension:133",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 133,
+      "row_kl": 0.10901542,
+      "row_top1_pct": 91.7293,
+      "row_logit_hash": "b8ec5ad71b8ca736bcc37dfd1887626bbd828d49eceb203c0d24b9b59756950a"
+    },
+    {
+      "row_id": "full_extension:134",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 2003,
+      "row_kl": 0.02078257,
+      "row_top1_pct": 93.5597,
+      "row_logit_hash": "a8b27ed0c89480802487f1cf0a9028b529dae4021586bc7207a5c455cd174456"
+    },
+    {
+      "row_id": "full_extension:135",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 121,
+      "row_kl": 0.06626894,
+      "row_top1_pct": 92.562,
+      "row_logit_hash": "61ee1e3cb95a143c941f644c0ec8d1e3829cf1a56d26e9fc32c7726bac7e6e26"
+    },
+    {
+      "row_id": "full_extension:136",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 604,
+      "row_kl": 0.02952235,
+      "row_top1_pct": 92.8808,
+      "row_logit_hash": "68b863669e3b9f7e3ae51b740dc885d2a55b5ecdd1769d32adfa98269292ae05"
+    },
+    {
+      "row_id": "full_extension:137",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 2026,
+      "row_kl": 0.02118173,
+      "row_top1_pct": 93.6328,
+      "row_logit_hash": "ba1cadc4a11a321495cd924d01f2a93bd6cabfaf1c5fc08c19f38225785ec52f"
+    },
+    {
+      "row_id": "full_extension:138",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 613,
+      "row_kl": 0.00509203,
+      "row_top1_pct": 98.6949,
+      "row_logit_hash": "f91a65836a7fa4d4b3d6fae4f26aadd9d2962ed52fcc127ee4d6226df08c2d46"
+    },
+    {
+      "row_id": "full_extension:139",
+      "domain": "canary_syslogs",
+      "slice": "full_extension",
+      "scored_tokens": 2023,
+      "row_kl": 0.03440887,
+      "row_top1_pct": 93.129,
+      "row_logit_hash": "4ff88c5572f72364e2e3436778f12ae4e081f4dbfa1b2af42879a659e1d2422e"
+    }
+  ],
+  "gpu_vram_gib": 140.7826,
+  "ram_offload_gib": 0.0,
+  "mtp_excluded_gib": 3.7292,
+  "visual_excluded_gib": 1.0498,
+  "container_overhead_gib": 0.0185,
+  "run_digest_sha256": "529ace3b94c36172737e2aae5da29b913d43cd3beb9bce8dfecf6f5badd2cb5c"
 }
