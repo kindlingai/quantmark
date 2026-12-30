@@ -144,23 +144,123 @@ def test_failed_or_mismatched_verification_stops_the_build(tmp_path: Path, over:
         _build(tmp_path, [sub], [_verification(sub, **over)])
 
 
+def _v1_1_verification(sub: dict[str, Any], *, row_pairs: list[tuple[str, float, float, float]] | None = None, **over: Any) -> dict[str, Any]:
+    """Build a complete v1.1 verification receipt with reconciled sampled_row_checks."""
+    pairs = row_pairs or [
+        ("fast_core:19", 0.08942556, 0.09007877, 0.0),
+        ("fast_core:40", 0.22688584, 0.22639455, 0.2924),
+        ("fast_core:43", 0.21638407, 0.21642369, 0.3644),
+        ("full_extension:61", 0.24658540, 0.24562098, 0.3315),
+        ("full_extension:98", 0.17894089, 0.17923785, 0.2031),
+        ("full_extension:136", 0.15071764, 0.15131927, 0.2932),
+    ]
+    rel_pivot = 2.5e-4 / 0.015
+    checks = []
+    signed = []
+    abs_d = []
+    rel_d = []
+    reps = []
+    t1s = []
+    for rid, sk, rk, t1 in pairs:
+        sd = sk - rk
+        ad = abs(sd)
+        rd = ad / max(rk, rel_pivot)
+        signed.append(sd)
+        abs_d.append(ad)
+        rel_d.append(rd)
+        reps.append(rk)
+        t1s.append(t1)
+        checks.append({
+            "row_id": rid,
+            "submitted_kl": sk,
+            "replayed_kl": rk,
+            "signed_kl_diff": round(sd, 8),
+            "abs_kl_diff": round(ad, 8),
+            "rel_kl_diff": round(rd, 8),
+            "row_kl_tol": round(max(2.5e-4, 0.015 * rk), 8),
+            "abs_top1_pct_diff": round(t1, 4),
+            "logit_hash_match": False,
+        })
+    v: dict[str, Any] = {
+        "status": "verified",
+        "verifier_version": "quantmark-verify-fast-v1.1",
+        "verified_at_utc": "2026-12-30T20:06:46Z",
+        "run_digest_sha256": sub["run_digest_sha256"],
+        "commit_sha_verified": sub["commit_sha"],
+        "sampled_public_rows": len(checks),
+        "max_abs_row_kl_diff": round(max(abs_d), 8),
+        "max_rel_row_kl_diff": round(max(rel_d), 8),
+        "mean_signed_row_kl_diff": round(sum(signed) / len(signed), 8),
+        "kl_tol_nats": 2.5e-4,
+        "kl_rtol": 0.015,
+        "bias_atol_nats": 1.5e-4,
+        "bias_rtol": 0.0075,
+        "top1_tol_pct": 2.0,
+        "max_abs_row_top1_pct_diff": round(max(t1s), 4),
+        "exact_logit_hash_matches": 0,
+        "private_canary_rows": 10,
+        "public_sampled_macro_kl": round(sum(reps) / len(reps), 6),
+        "canary_did_status": "PASS",
+        "hardware": "gb10-spark",
+        "verifier_backend": "gguf",
+        "sampled_row_checks": checks,
+    }
+    for k, val in over.items():
+        if val is None and k == "__drop__":
+            continue
+        v[k] = val
+    v["verification_digest_sha256"] = vs.canonical_sha256(v)
+    return v
+
+
 def test_cross_gpu_verification_drift_promotes_within_tolerance(tmp_path: Path) -> None:
-    """Real zero-mean cross-SM drift (RTX 5090 sm_120 -> DGX Spark sm_121) promotes cleanly."""
+    """Real zero-mean cross-SM drift (RTX 5090 sm_120 -> DGX Spark sm_121) promotes cleanly on v1.1."""
     sub = _sub("maker-q4", "q4.rad")
-    payload = _build(
-        tmp_path,
-        [sub],
-        [_verification(
-            sub,
-            max_abs_row_kl_diff=0.00131338,
-            max_rel_row_kl_diff=0.00336,
-            mean_signed_row_kl_diff=-0.0001037,
-            public_sampled_macro_kl=0.162063,
-            max_abs_row_top1_pct_diff=0.6356,
-        )],
-    )
+    payload = _build(tmp_path, [sub], [_v1_1_verification(sub)])
     a = {x["slug"]: x for x in payload["arms"]}["maker-q4"]
     assert a["trust_tier"] == "verified" and a["is_primary_ranked"] is True
+
+
+def test_v1_1_receipt_requires_complete_rows_top1_and_aggregate_reconciliation(tmp_path: Path) -> None:
+    """P2 hardening: stripping sampled_row_checks or top1 (even with re-sealed digest) MUST fail."""
+    sub = _sub("maker-q4", "q4.rad")
+
+    # 1. Stripped sampled_row_checks
+    v_no_rows = _v1_1_verification(sub)
+    v_no_rows.pop("sampled_row_checks")
+    v_no_rows.pop("verification_digest_sha256")
+    v_no_rows["verification_digest_sha256"] = vs.canonical_sha256(v_no_rows)
+    with pytest.raises(ValueError, match="(?i)verif"):
+        _build(tmp_path / "no_rows", [sub], [v_no_rows])
+
+    # 2. Stripped max_abs_row_top1_pct_diff
+    v_no_top1 = _v1_1_verification(sub)
+    v_no_top1.pop("max_abs_row_top1_pct_diff")
+    v_no_top1.pop("verification_digest_sha256")
+    v_no_top1["verification_digest_sha256"] = vs.canonical_sha256(v_no_top1)
+    with pytest.raises(ValueError, match="(?i)verif"):
+        _build(tmp_path / "no_top1", [sub], [v_no_top1])
+
+    # 3. Duplicate row_id in sampled_row_checks
+    v_dup = _v1_1_verification(sub)
+    v_dup["sampled_row_checks"][1]["row_id"] = v_dup["sampled_row_checks"][0]["row_id"]
+    v_dup.pop("verification_digest_sha256")
+    v_dup["verification_digest_sha256"] = vs.canonical_sha256(v_dup)
+    with pytest.raises(ValueError, match="(?i)verif"):
+        _build(tmp_path / "dup_rid", [sub], [v_dup])
+
+    # 4. Aggregate does not reconcile to sampled_row_checks
+    v_bad_agg = _v1_1_verification(sub)
+    v_bad_agg["mean_signed_row_kl_diff"] = 0.0001
+    v_bad_agg.pop("verification_digest_sha256")
+    v_bad_agg["verification_digest_sha256"] = vs.canonical_sha256(v_bad_agg)
+    with pytest.raises(ValueError, match="(?i)verif"):
+        _build(tmp_path / "bad_agg", [sub], [v_bad_agg])
+
+    # 5. Unknown verifier_version fails closed
+    v_bad_ver = _v1_1_verification(sub, verifier_version="quantmark-verify-fast-v9.9")
+    with pytest.raises(ValueError, match="(?i)verif"):
+        _build(tmp_path / "bad_ver", [sub], [v_bad_ver])
 
 
 def test_exact_run_replaces_only_the_same_quant(tmp_path: Path) -> None:

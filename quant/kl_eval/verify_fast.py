@@ -45,7 +45,9 @@ else:
     import teacher_pack as tp
     import validate_submission as vs
 
-VERIFIER_VERSION: str = "quantmark-verify-fast-v1.0"
+VERIFIER_VERSION: str = "quantmark-verify-fast-v1.1"
+LEGACY_VERIFIER_VERSION: str = "quantmark-verify-fast-v1.0"
+SUPPORTED_VERIFIER_VERSIONS: tuple[str, ...] = (LEGACY_VERIFIER_VERSION, VERIFIER_VERSION)
 DEFAULT_KL_ATOL_NATS: float = 2.5e-4
 DEFAULT_KL_RTOL: float = 0.015
 DEFAULT_BIAS_ATOL_NATS: float = 1.5e-4
@@ -259,6 +261,7 @@ def verify_submission_fast(
     strict_logit_hash: bool = False,
     seed: int | None = None,
     hardware: str = "gb10-spark",
+    verifier_backend: str = "auto",
     chunk_size: int = 256,
     verbose: bool = True,
 ) -> dict[str, Any]:
@@ -296,12 +299,14 @@ def verify_submission_fast(
             "kl_rtol": float(kl_rtol),
             "bias_atol_nats": float(bias_atol_nats),
             "bias_rtol": float(bias_rtol),
+            "top1_tol_pct": float(top1_tol_pct),
             "max_abs_row_top1_pct_diff": None,
             "exact_logit_hash_matches": 0,
             "private_canary_rows": 0,
             "public_sampled_macro_kl": None,
             "canary_did_status": "SKIPPED",
             "hardware": hardware,
+            "verifier_backend": str(verifier_backend),
             "rejection_reasons": reasons,
         }
         ver["verification_digest_sha256"] = compute_verification_digest(ver)
@@ -442,12 +447,14 @@ def verify_submission_fast(
         "kl_rtol": float(kl_rtol),
         "bias_atol_nats": float(bias_atol_nats),
         "bias_rtol": float(bias_rtol),
+        "top1_tol_pct": float(top1_tol_pct),
         "max_abs_row_top1_pct_diff": round(max_top1_diff, 4),
         "exact_logit_hash_matches": exact_hash_matches,
         "private_canary_rows": priv_canary_rows_n,
         "public_sampled_macro_kl": round(pub_sampled_macro_kl, 6),
         "canary_did_status": canary_status,
         "hardware": hardware,
+        "verifier_backend": str(verifier_backend),
         "sampled_row_checks": pub_row_checks,
     }
     if reasons:
@@ -577,6 +584,7 @@ def main(argv: list[str] | None = None) -> int:
             strict_logit_hash=args.strict_logit_hash,
             seed=args.seed,
             hardware=args.hardware,
+            verifier_backend=backend,
         )
     finally:
         close_fn()
