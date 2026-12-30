@@ -4134,14 +4134,63 @@ def load_fast_verifications(root: Path) -> dict[str, dict[str, Any]]:
             raise ValueError(f"Missing or duplicate run_digest_sha256 in {path}")
         if v.get("status") != "verified":
             raise ValueError(f"{path} has status {v.get('status')!r}: remove the rejected submission and this file")
+        max_abs = v.get("max_abs_row_kl_diff")
+        has_rel_bias = ("max_rel_row_kl_diff" in v) or ("mean_signed_row_kl_diff" in v)
+        kl_ok = False
+        if vs._number(max_abs, 0.0, 10.0):
+            if has_rel_bias or float(max_abs) >= 1e-4:
+                max_rel = v.get("max_rel_row_kl_diff")
+                mean_signed = v.get("mean_signed_row_kl_diff")
+                pub_macro = v.get("public_sampled_macro_kl")
+                if (
+                    vs._number(max_rel, 0.0, 0.015) and float(max_rel) < 0.015
+                    and vs._number(mean_signed, -10.0, 10.0)
+                    and vs._number(pub_macro, 0.0, 100.0)
+                ):
+                    bias_tol = max(1.5e-4, 0.0075 * max(0.0, float(pub_macro)))
+                    kl_ok = abs(float(mean_signed)) < bias_tol
+                    checks = v.get("sampled_row_checks")
+                    if kl_ok and isinstance(checks, list) and checks:
+                        signed_vals: list[float] = []
+                        rep_vals: list[float] = []
+                        for row_c in checks:
+                            if not isinstance(row_c, dict):
+                                kl_ok = False
+                                break
+                            sub_k = row_c.get("submitted_kl")
+                            rep_k = row_c.get("replayed_kl")
+                            if not (vs._number(sub_k, 0.0, 100.0) and vs._number(rep_k, 0.0, 100.0)):
+                                kl_ok = False
+                                break
+                            row_tol = max(2.5e-4, 0.015 * max(0.0, float(rep_k)))
+                            if abs(float(sub_k) - float(rep_k)) >= row_tol:
+                                kl_ok = False
+                                break
+                            signed_vals.append(float(sub_k) - float(rep_k))
+                            rep_vals.append(float(rep_k))
+                        if kl_ok and signed_vals:
+                            recomp_bias_tol = max(1.5e-4, 0.0075 * (sum(rep_vals) / len(rep_vals)))
+                            if abs(sum(signed_vals) / len(signed_vals)) >= recomp_bias_tol:
+                                kl_ok = False
+            else:
+                # Legacy v1.0 same-GPU receipt without relative/bias fields stays strictly < 1e-4
+                kl_ok = float(max_abs) < 1e-4
+
         if not (
             type(v.get("sampled_public_rows")) is int and v["sampled_public_rows"] >= 5
             and type(v.get("private_canary_rows")) is int and v["private_canary_rows"] >= 1
-            and vs._number(v.get("max_abs_row_kl_diff"), 0.0, 1e-4) and v["max_abs_row_kl_diff"] < 1e-4
+            and kl_ok
+            and (
+                v.get("max_abs_row_top1_pct_diff") is None
+                or (vs._number(v.get("max_abs_row_top1_pct_diff"), 0.0, 2.0) and v["max_abs_row_top1_pct_diff"] < 2.0)
+            )
             and v.get("canary_did_status") == "PASS"
             and all(isinstance(v.get(k), str) and v[k] for k in ("verifier_version", "verified_at_utc", "commit_sha_verified"))
         ):
-            raise ValueError(f"{path} says verified but does not meet the pass rule (5+ rows, KL diff < 1e-4, canary PASS)")
+            raise ValueError(
+                f"{path} says verified but does not meet the pass rule "
+                "(5+ rows, KL rel < 1.5% / floor 2.5e-4, |signed bias| < max(1.5e-4, 0.75%), top1 diff < 2.0%, canary PASS)"
+            )
         out[digest] = v
     return out
 

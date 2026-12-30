@@ -3,7 +3,7 @@
 
 Subcommands:
   eval                 Score --suite full_standard (exact full-vocab), --format openai-api, or seal --from-summary receipts
-  verify-fast          Fast Spark verifier: replay 5-8 sampled public rows + offline private canary slice (<1e-4 KL)
+  verify-fast          Fast Spark verifier: replay 5-8 sampled public rows + offline private canary slice (rel+bias KL gate)
   validate             Validate community PR submission JSONs (schema, digest, hygiene, optional HF check)
   export-teacher-pack  Export a strictly public-only teacher pack (zero private_vault rows)
   leaderboard          Build the open QuantMark leaderboard HTML + JSON + @2x cards
@@ -26,7 +26,7 @@ def _usage() -> str:
         "Usage: python3 -m quant.kl_eval <subcommand> [args...]\n\n"
         "Subcommands:\n"
         "  eval                 Score --suite full_standard (exact), --format openai-api, or seal --from-summary receipts\n"
-        "  verify-fast          Fast Spark verifier: replay 5-8 public rows + private canary (<1e-4 KL)\n"
+        "  verify-fast          Fast Spark verifier: replay 5-8 public rows + private canary (rel+bias KL gate)\n"
         "  validate             Validate PR submission JSON(s) (schema, digest, hygiene, --check-hf)\n"
         "  export-teacher-pack  Export strictly public-only teacher pack (excludes private_vault)\n"
         "  leaderboard          Build the QuantMark leaderboard HTML + JSON + PNG cards\n"

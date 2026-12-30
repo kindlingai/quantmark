@@ -128,13 +128,39 @@ def test_edited_submission_loses_its_promotion(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("over", [
-    {"status": "rejected"}, {"max_abs_row_kl_diff": 1e-4}, {"sampled_public_rows": 4}, {"canary_did_status": "WATCH"},
+    {"status": "rejected"},
+    {"max_abs_row_kl_diff": 1e-4},  # legacy receipt without rel/bias fields fails at 1e-4
+    {"max_abs_row_kl_diff": 0.001, "max_rel_row_kl_diff": 0.015, "mean_signed_row_kl_diff": 0.0, "public_sampled_macro_kl": 0.2},
+    {"max_abs_row_kl_diff": 0.0005, "max_rel_row_kl_diff": 0.003, "mean_signed_row_kl_diff": -0.0049, "public_sampled_macro_kl": 0.006},
+    {"max_abs_row_kl_diff": 0.0005, "max_rel_row_kl_diff": 0.003, "mean_signed_row_kl_diff": 0.0049, "public_sampled_macro_kl": 0.006},
+    {"max_abs_row_kl_diff": 0.0049, "max_rel_row_kl_diff": 0.0098, "mean_signed_row_kl_diff": -0.0049, "public_sampled_macro_kl": 0.50},
+    {"max_abs_row_top1_pct_diff": 2.0},
+    {"sampled_public_rows": 4}, {"canary_did_status": "WATCH"},
     {"private_canary_rows": 0}, {"commit_sha_verified": "c" * 40},
 ])
 def test_failed_or_mismatched_verification_stops_the_build(tmp_path: Path, over: dict[str, Any]) -> None:
     sub = _sub("maker-q4", "q4.rad")
     with pytest.raises(ValueError, match="(?i)verif"):
         _build(tmp_path, [sub], [_verification(sub, **over)])
+
+
+def test_cross_gpu_verification_drift_promotes_within_tolerance(tmp_path: Path) -> None:
+    """Real zero-mean cross-SM drift (RTX 5090 sm_120 -> DGX Spark sm_121) promotes cleanly."""
+    sub = _sub("maker-q4", "q4.rad")
+    payload = _build(
+        tmp_path,
+        [sub],
+        [_verification(
+            sub,
+            max_abs_row_kl_diff=0.00131338,
+            max_rel_row_kl_diff=0.00336,
+            mean_signed_row_kl_diff=-0.0001037,
+            public_sampled_macro_kl=0.162063,
+            max_abs_row_top1_pct_diff=0.6356,
+        )],
+    )
+    a = {x["slug"]: x for x in payload["arms"]}["maker-q4"]
+    assert a["trust_tier"] == "verified" and a["is_primary_ranked"] is True
 
 
 def test_exact_run_replaces_only_the_same_quant(tmp_path: Path) -> None:

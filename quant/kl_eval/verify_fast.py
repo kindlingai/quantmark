@@ -9,8 +9,12 @@ re-run by:
      canary slice (1-2 `private_vault` rows per domain from local sealed packs).
   3. Replaying ONLY those ~16 rows against the pinned `hf_repo@commit_sha` quant.
   4. Enforcing fail-closed gates:
-       - Per-row KL parity: `|replay_row_kl - submitted_row_kl| < 1e-4` nats on EVERY sampled row
-       - Per-row top-1 parity: `|replay_row_top1_pct - submitted_row_top1_pct| < 0.5` pct pts
+       - Per-row KL parity: `|replay_row_kl - submitted_row_kl| < max(kl_atol, kl_rtol * replay_row_kl)`
+         (default `kl_atol=2.5e-4` nats, `kl_rtol=0.015` = 1.5%) on EVERY sampled row
+       - Signed mean-bias parity across sampled public rows:
+         `|mean(submitted_row_kl - replay_row_kl)| < max(bias_atol, bias_rtol * mean(replay_row_kl))`
+         (default `bias_atol=1.5e-4` nats, `bias_rtol=0.0075` = 0.75%) — blocks uniform self-boost and rival sabotage
+       - Per-row top-1 parity: `|replay_row_top1_pct - submitted_row_top1_pct| < 2.0` pct pts
          (plus exact `row_logit_hash` match when `--strict-logit-hash` is enabled)
        - Offline private canary DiD gate (auto-rejects benchmaxed / public-overfit submissions)
   5. Auto-rejecting (non-zero exit + detailed failing row table) on ANY gate violation, or emitting
@@ -42,8 +46,12 @@ else:
     import validate_submission as vs
 
 VERIFIER_VERSION: str = "quantmark-verify-fast-v1.0"
-DEFAULT_KL_TOL_NATS: float = 1e-4
-DEFAULT_TOP1_TOL_PCT: float = 0.5
+DEFAULT_KL_ATOL_NATS: float = 2.5e-4
+DEFAULT_KL_RTOL: float = 0.015
+DEFAULT_BIAS_ATOL_NATS: float = 1.5e-4
+DEFAULT_BIAS_RTOL: float = 0.0075
+DEFAULT_KL_TOL_NATS: float = DEFAULT_KL_ATOL_NATS
+DEFAULT_TOP1_TOL_PCT: float = 2.0
 DEFAULT_SAMPLE_PUBLIC_ROWS: int = 6
 DEFAULT_PRIVATE_CANARY_ROWS: int = 10
 
@@ -243,7 +251,10 @@ def verify_submission_fast(
     row_logit_fn: Callable[[np.ndarray, np.ndarray], Any],
     private_canary_bundle: tuple[list[dict[str, Any]], np.ndarray, np.ndarray, Any, Any] | None = None,
     sample_public_rows: int = DEFAULT_SAMPLE_PUBLIC_ROWS,
-    kl_tol_nats: float = DEFAULT_KL_TOL_NATS,
+    kl_tol_nats: float = DEFAULT_KL_ATOL_NATS,
+    kl_rtol: float = DEFAULT_KL_RTOL,
+    bias_atol_nats: float = DEFAULT_BIAS_ATOL_NATS,
+    bias_rtol: float = DEFAULT_BIAS_RTOL,
     top1_tol_pct: float = DEFAULT_TOP1_TOL_PCT,
     strict_logit_hash: bool = False,
     seed: int | None = None,
@@ -255,7 +266,8 @@ def verify_submission_fast(
 
     Auto-rejects (`status="rejected"`, populated `rejection_reasons`) if:
       - Receipt integrity fails, OR
-      - Any sampled public row exceeds `kl_tol_nats` (default 1e-4) or `top1_tol_pct`, OR
+      - Any sampled public row exceeds `max(kl_tol_nats, kl_rtol * replayed_kl)` or `top1_tol_pct`, OR
+      - Signed mean bias across sampled public rows exceeds `max(bias_atol_nats, bias_rtol * mean(replayed_kl))`, OR
       - `strict_logit_hash=True` and any sampled `row_logit_hash` mismatches, OR
       - Offline private canary DiD triggers `FAIL` (benchmax/overfit alarm).
     """
@@ -278,7 +290,12 @@ def verify_submission_fast(
             "commit_sha_verified": str(payload.get("commit_sha") or ""),
             "sampled_public_rows": 0,
             "max_abs_row_kl_diff": None,
+            "max_rel_row_kl_diff": None,
+            "mean_signed_row_kl_diff": None,
             "kl_tol_nats": float(kl_tol_nats),
+            "kl_rtol": float(kl_rtol),
+            "bias_atol_nats": float(bias_atol_nats),
+            "bias_rtol": float(bias_rtol),
             "max_abs_row_top1_pct_diff": None,
             "exact_logit_hash_matches": 0,
             "private_canary_rows": 0,
@@ -307,32 +324,45 @@ def verify_submission_fast(
     )
 
     max_kl_diff = 0.0
+    max_rel_kl_diff = 0.0
     max_top1_diff = 0.0
     exact_hash_matches = 0
+    signed_diffs: list[float] = []
     pub_row_checks: list[dict[str, Any]] = []
+    rel_pivot = (float(kl_tol_nats) / float(kl_rtol)) if kl_rtol > 0 else float("inf")
 
     for rep in replayed_pub:
         rid = rep["row_id"]
         sub = sub_by_id[rid]
-        kl_diff = abs(float(rep["row_kl"]) - float(sub["row_kl"]))
+        sub_kl = float(sub["row_kl"])
+        rep_kl = float(rep["row_kl"])
+        signed_diff = sub_kl - rep_kl
+        kl_diff = abs(signed_diff)
+        row_tol = max(float(kl_tol_nats), float(kl_rtol) * max(0.0, rep_kl))
+        rel_diff = (kl_diff / max(max(0.0, rep_kl), rel_pivot)) if kl_rtol > 0 else 0.0
         t1_diff = abs(float(rep["row_top1_pct"]) - float(sub["row_top1_pct"]))
         hash_ok = str(rep["row_logit_hash"]) == str(sub["row_logit_hash"])
+        signed_diffs.append(signed_diff)
         max_kl_diff = max(max_kl_diff, kl_diff)
+        max_rel_kl_diff = max(max_rel_kl_diff, rel_diff)
         max_top1_diff = max(max_top1_diff, t1_diff)
         if hash_ok:
             exact_hash_matches += 1
         pub_row_checks.append({
             "row_id": rid,
-            "submitted_kl": float(sub["row_kl"]),
-            "replayed_kl": float(rep["row_kl"]),
+            "submitted_kl": sub_kl,
+            "replayed_kl": rep_kl,
+            "signed_kl_diff": round(signed_diff, 8),
             "abs_kl_diff": round(kl_diff, 8),
+            "rel_kl_diff": round(rel_diff, 8),
+            "row_kl_tol": round(row_tol, 8),
             "abs_top1_pct_diff": round(t1_diff, 4),
             "logit_hash_match": hash_ok,
         })
-        if kl_diff >= kl_tol_nats:
+        if kl_diff >= row_tol:
             reasons.append(
-                f"Row {rid} KL mismatch: submitted={sub['row_kl']:.6f} vs replayed={rep['row_kl']:.6f} "
-                f"(|diff|={kl_diff:.6f} >= {kl_tol_nats:.1e})"
+                f"Row {rid} KL mismatch: submitted={sub_kl:.6f} vs replayed={rep_kl:.6f} "
+                f"(|diff|={kl_diff:.6f} >= tol={row_tol:.6f}, rel={rel_diff:.4%})"
             )
         if t1_diff >= top1_tol_pct:
             reasons.append(
@@ -342,7 +372,14 @@ def verify_submission_fast(
         if strict_logit_hash and not hash_ok:
             reasons.append(f"Row {rid} row_logit_hash mismatch (strict mode)")
 
-    pub_sampled_macro_kl = sum(r["row_kl"] for r in replayed_pub) / len(replayed_pub)
+    pub_sampled_macro_kl = sum(float(r["row_kl"]) for r in replayed_pub) / len(replayed_pub)
+    mean_signed_diff = sum(signed_diffs) / len(signed_diffs)
+    bias_tol = max(float(bias_atol_nats), float(bias_rtol) * max(0.0, pub_sampled_macro_kl))
+    if abs(mean_signed_diff) >= bias_tol:
+        reasons.append(
+            f"Signed mean KL bias mismatch across {len(signed_diffs)} sampled rows: "
+            f"mean(sub-rep)={mean_signed_diff:+.6f} (|bias|={abs(mean_signed_diff):.6f} >= tol={bias_tol:.6f})"
+        )
 
     # 2) Replay offline private canary slice (if supplied)
     priv_canary_rows_n = 0
@@ -399,7 +436,12 @@ def verify_submission_fast(
         "commit_sha_verified": str(payload["commit_sha"]),
         "sampled_public_rows": len(replayed_pub),
         "max_abs_row_kl_diff": round(max_kl_diff, 8),
+        "max_rel_row_kl_diff": round(max_rel_kl_diff, 8),
+        "mean_signed_row_kl_diff": round(mean_signed_diff, 8),
         "kl_tol_nats": float(kl_tol_nats),
+        "kl_rtol": float(kl_rtol),
+        "bias_atol_nats": float(bias_atol_nats),
+        "bias_rtol": float(bias_rtol),
         "max_abs_row_top1_pct_diff": round(max_top1_diff, 4),
         "exact_logit_hash_matches": exact_hash_matches,
         "private_canary_rows": priv_canary_rows_n,
@@ -424,8 +466,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--private-lm-head", type=Path, default=None, help="Offline lm_head_bf16.pt (private canary)")
     ap.add_argument("--sample-rows", type=int, default=DEFAULT_SAMPLE_PUBLIC_ROWS, help="Public rows to replay (5-8)")
     ap.add_argument("--canary-rows", type=int, default=DEFAULT_PRIVATE_CANARY_ROWS, help="Offline private canary rows")
-    ap.add_argument("--kl-tol", type=float, default=DEFAULT_KL_TOL_NATS, help="Max per-row |KL diff| in nats (default 1e-4)")
-    ap.add_argument("--top1-tol", type=float, default=DEFAULT_TOP1_TOL_PCT, help="Max per-row |top1%%| diff (default 0.5)")
+    ap.add_argument("--kl-tol", "--kl-atol", dest="kl_tol", type=float, default=DEFAULT_KL_ATOL_NATS, help="Per-row |KL diff| absolute floor in nats (default 2.5e-4)")
+    ap.add_argument("--kl-rtol", type=float, default=DEFAULT_KL_RTOL, help="Per-row relative KL tolerance fraction (default 0.015 = 1.5%%)")
+    ap.add_argument("--bias-atol", type=float, default=DEFAULT_BIAS_ATOL_NATS, help="Signed mean KL bias floor across sampled rows in nats (default 1.5e-4)")
+    ap.add_argument("--bias-rtol", type=float, default=DEFAULT_BIAS_RTOL, help="Signed mean KL bias relative fraction across sampled rows (default 0.0075 = 0.75%%)")
+    ap.add_argument("--top1-tol", type=float, default=DEFAULT_TOP1_TOL_PCT, help="Max per-row |top1%%| diff (default 2.0)")
     ap.add_argument("--strict-logit-hash", action="store_true", help="Require exact row_logit_hash match on every row")
     ap.add_argument("--seed", type=int, default=None, help="Optional RNG seed (default: cryptographic CSPRNG)")
     ap.add_argument("--backend", choices=("auto", "hf", "gguf", "exl3", "utq", "mlx"), default="auto")
@@ -525,6 +570,9 @@ def main(argv: list[str] | None = None) -> int:
             private_canary_bundle=priv_bundle,
             sample_public_rows=args.sample_rows,
             kl_tol_nats=args.kl_tol,
+            kl_rtol=args.kl_rtol,
+            bias_atol_nats=args.bias_atol,
+            bias_rtol=args.bias_rtol,
             top1_tol_pct=args.top1_tol,
             strict_logit_hash=args.strict_logit_hash,
             seed=args.seed,

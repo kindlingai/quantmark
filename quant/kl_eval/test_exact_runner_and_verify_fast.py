@@ -254,15 +254,63 @@ def test_exact_runner_and_verify_fast_pass_and_reject_tamper_and_benchmax(tmp_pa
     assert payload["suite_complete"] is False
     assert ver_ok["verification_digest_sha256"] == vf.compute_verification_digest(ver_ok)
 
-    # 2) Forged/fudged row_kl (> 1e-4 delta, re-sealed digest) -> AUTO-REJECT
-    forged_receipts = [dict(r) for r in receipts]
-    for r in forged_receipts:
-        r["row_kl"] = max(0.0, round(r["row_kl"] - 0.002, 8))
-    forged_payload = er.build_v1_1_submission_payload(
+    # 2) Forged/fudged row_kl (-0.0049 self-boost AND +0.0049 rival-sabotage, re-sealed digest) -> AUTO-REJECT
+    for delta, label in ((-0.0049, "self-boost"), (+0.0049, "rival-sabotage")):
+        forged_receipts = [dict(r) for r in receipts]
+        for r in forged_receipts:
+            r["row_kl"] = max(0.0, round(r["row_kl"] + delta, 8))
+        forged_payload = er.build_v1_1_submission_payload(
+            manifest=m_pub,
+            model_family="qwen4",
+            slug=f"qwen4-test-forged-{label}",
+            display_label=f"Test Forged {label}",
+            provider="TestLab",
+            fmt="gguf",
+            hf_repo="TestLab/Qwen4-35B-A3B-GGUF",
+            commit_sha="a" * 40,
+            quant_file="model.gguf",
+            file_sha256="b" * 64,
+            disk_size_gib=22.5,
+            gpu_vram_gib=12.66,
+            ram_offload_gib=9.84,
+            effective_bpw=4.1,
+            routed_bpw=3.8,
+            runner="quantmark_exact_gguf_v1_1",
+            hardware="rtx4090-24g",
+            submitter="tester",
+            row_receipts=forged_receipts,
+        )
+        ver_tamper = vf.verify_submission_fast(
+            payload=forged_payload,
+            teacher_pack_manifest=m_pub,
+            public_rows=pub_rows,
+            public_tokens=pub_toks,
+            public_mask=pub_mask,
+            public_teacher_hidden=pub_hidden,
+            teacher_lm_head=pub_lm,
+            row_logit_fn=honest_fn,
+            private_canary_bundle=priv_bundle,
+            sample_public_rows=6,
+            seed=99,
+            verbose=False,
+        )
+        assert ver_tamper["status"] == "rejected", f"{label} ({delta:+.4f}) must be rejected"
+        assert any("KL mismatch" in x or "Signed mean KL bias" in x for x in ver_tamper["rejection_reasons"])
+
+    # Keep ver_forged reference for downstream assertions below
+    ver_forged = ver_tamper
+
+    # 2b) Realistic zero-mean cross-SM drift (alternating ±0.3% rel, ±0.0001 on small rows) -> PASS
+    cross_gpu_receipts = [dict(r) for r in receipts]
+    for idx_r, r in enumerate(cross_gpu_receipts):
+        sign = 1.0 if (idx_r % 2 == 0) else -1.0
+        jitter = sign * min(0.00012, max(0.00005, 0.003 * float(r["row_kl"])))
+        r["row_kl"] = max(0.0, round(float(r["row_kl"]) + jitter, 8))
+    cross_payload = er.build_v1_1_submission_payload(
         manifest=m_pub,
         model_family="qwen4",
-        slug="qwen4-test-forged",
-        display_label="Test Forged Q4",
+        slug="qwen4-test-cross-gpu",
+        display_label="Test Cross GPU",
         provider="TestLab",
         fmt="gguf",
         hf_repo="TestLab/Qwen4-35B-A3B-GGUF",
@@ -275,12 +323,12 @@ def test_exact_runner_and_verify_fast_pass_and_reject_tamper_and_benchmax(tmp_pa
         effective_bpw=4.1,
         routed_bpw=3.8,
         runner="quantmark_exact_gguf_v1_1",
-        hardware="rtx4090-24g",
+        hardware="rtx5090-32g",
         submitter="tester",
-        row_receipts=forged_receipts,
+        row_receipts=cross_gpu_receipts,
     )
-    ver_forged = vf.verify_submission_fast(
-        payload=forged_payload,
+    ver_cross = vf.verify_submission_fast(
+        payload=cross_payload,
         teacher_pack_manifest=m_pub,
         public_rows=pub_rows,
         public_tokens=pub_toks,
@@ -292,6 +340,11 @@ def test_exact_runner_and_verify_fast_pass_and_reject_tamper_and_benchmax(tmp_pa
         sample_public_rows=6,
         seed=99,
         verbose=False,
+    )
+    assert ver_cross["status"] == "verified", f"zero-mean cross-GPU drift should pass: {ver_cross}"
+    assert ver_cross["max_rel_row_kl_diff"] < vf.DEFAULT_KL_RTOL
+    assert abs(ver_cross["mean_signed_row_kl_diff"]) < max(
+        vf.DEFAULT_BIAS_ATOL_NATS, vf.DEFAULT_BIAS_RTOL * ver_cross["public_sampled_macro_kl"]
     )
     assert ver_forged["status"] == "rejected"
     assert any("KL mismatch" in r for r in ver_forged["rejection_reasons"])
