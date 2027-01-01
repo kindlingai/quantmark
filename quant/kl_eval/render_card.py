@@ -313,6 +313,7 @@ PUBLIC_THIRD_PARTY_FITQ_REPOS: frozenset[str] = frozenset(
         "wrldsuksgo2mars/ling-3.3-flash-fitq2-2bpw",
         "wrldsuksgo2mars/ling-3.3-flash-fitq2-4bpw",
         "wrldsuksgo2mars/hy4.1-flash-fitq2-4bpw-cal-v5",
+        "wrldsuksgo2mars/nemochonk-nano-95b-a7b-preview-fitq2-2.8bpw-auto",
     }
 )
 _HF_OWNER_REPO_RE = re.compile(r"^[a-z0-9_.-]+/[a-z0-9_.-]+$")
