@@ -1031,3 +1031,548 @@ def test_resolve_hf_stq_preflight_traversal_cap_and_nested_paths(
     assert downloaded == [rel_p1, rel_p2]
     with STQContainerReader(got) as r:
         assert r.read_section("payload") == b"nested-ok"
+
+
+def test_kquant_and_mxfp_row_decoders_parity() -> None:
+    """Verify Q4_K (12), Q5_K (13), Q6_K (14), MXFP4 (39), F8_ROWS (43), and MXFP8 (46) decoders."""
+    from quant.kl_eval.loaders.stq_adapter import (
+        _E8M0_HALF_LUT,
+        _FP8_E4M3FN_SAFE_LUT,
+        _KVALUES_MXFP4,
+        _UE8M0_LUT,
+        _ggml_row_bytes,
+        dequant_ggml_rows,
+    )
+
+    rng = np.random.default_rng(2027)
+    n_rows, n_cols = 4, 512  # multi-superblock (2x256 K-quant, 4x128 MXFP8, 16x32 MXFP4/F8_ROWS)
+
+    # 1. Cross-check Q4_K (12), Q5_K (13), Q6_K (14) against gguf.quants when installed
+    try:
+        import gguf  # type: ignore
+
+        has_gguf = hasattr(gguf, "quants")
+    except Exception:
+        has_gguf = False
+
+    for tid, qname, sb_bytes in ((12, "Q4_K", 144), (13, "Q5_K", 176), (14, "Q6_K", 210)):
+        rb = _ggml_row_bytes(tid, n_cols)
+        assert rb == (n_cols // 256) * sb_bytes
+        raw = rng.integers(0, 256, (n_rows, rb), dtype=np.uint8)
+        # Keep f16 d/dmin finite and moderate across every super-block so both paths match cleanly
+        for s in range(n_cols // 256):
+            off = s * sb_bytes
+            if tid in (12, 13):
+                raw[:, off : off + 2] = np.array([0.25], dtype="<f2").view(np.uint8)
+                raw[:, off + 2 : off + 4] = np.array([0.125], dtype="<f2").view(np.uint8)
+            else:
+                raw[:, off + 208 : off + 210] = np.array([0.25], dtype="<f2").view(np.uint8)
+        got = dequant_ggml_rows(raw.tobytes(), tid, n_rows, n_cols)
+        assert got.shape == (n_rows, n_cols) and np.all(np.isfinite(got))
+        assert dequant_ggml_rows(b"", tid, 0, n_cols).shape == (0, n_cols)
+        if has_gguf:
+            qt = getattr(gguf.GGMLQuantizationType, qname)
+            ref = gguf.quants.dequantize(raw, qt).astype(np.float32)
+            assert np.allclose(got, ref, rtol=1e-5, atol=1e-6), f"{qname} mismatch vs gguf.quants"
+
+    # 2. MXFP4 (39): 17 bytes per 32 vals (1B E8M0 half-scale + 16B nibbles)
+    m4_raw = rng.integers(0, 256, (n_rows, (n_cols // 32) * 17), dtype=np.uint8)
+    m4_raw[:, ::17] = rng.integers(0, 240, (n_rows, n_cols // 32), dtype=np.uint8)
+    # Test special exponents 0, 1, 128, 240
+    m4_raw[0, 0] = 0
+    m4_raw[0, 17] = 1
+    m4_raw[0, 34] = 128
+    m4_raw[0, 51] = 240
+    got_m4 = dequant_ggml_rows(m4_raw.tobytes(), 39, n_rows, n_cols)
+    ref_m4 = np.empty_like(got_m4)
+    for r in range(n_rows):
+        for b in range(n_cols // 32):
+            blk = m4_raw[r, b * 17 : (b + 1) * 17]
+            d = _E8M0_HALF_LUT[blk[0]]
+            for j in range(16):
+                ref_m4[r, b * 32 + j] = _KVALUES_MXFP4[blk[1 + j] & 0x0F] * d
+                ref_m4[r, b * 32 + j + 16] = _KVALUES_MXFP4[blk[1 + j] >> 4] * d
+    assert np.array_equal(got_m4, ref_m4)
+    if has_gguf and hasattr(gguf.GGMLQuantizationType, "MXFP4"):
+        ref_m4_gguf = gguf.quants.dequantize(m4_raw, gguf.GGMLQuantizationType.MXFP4).astype(np.float32)
+        assert np.allclose(got_m4, ref_m4_gguf, rtol=1e-5, atol=1e-6), "MXFP4 mismatch vs gguf.quants"
+
+    # 3. F8_ROWS / MXFP8 Engram (43): 33 bytes per 32 vals (1B UE8M0 + 32B E4M3FN, 0xFF/0x7F -> 0)
+    f8_raw = rng.integers(0, 256, (n_rows, (n_cols // 32) * 33), dtype=np.uint8)
+    f8_raw[:, ::33] = rng.integers(1, 240, (n_rows, n_cols // 32), dtype=np.uint8)
+    f8_raw[0, 0] = 0xFF  # reserved NaN scale -> 0.0
+    f8_raw[0, 33] = 0x00  # subnormal scale 2^-127
+    f8_raw[0, 34] = 0x7F  # reserved E4M3 -> 0.0
+    f8_raw[0, 35] = 0xFF  # reserved E4M3 -> 0.0
+    got_f8 = dequant_ggml_rows(f8_raw.tobytes(), 43, n_rows, n_cols)
+    assert np.all(got_f8[0, :32] == 0.0)
+    assert got_f8[0, 32] == 0.0 and got_f8[0, 33] == 0.0
+    ref_f8 = np.empty_like(got_f8)
+    for r in range(n_rows):
+        for b in range(n_cols // 32):
+            blk = f8_raw[r, b * 33 : (b + 1) * 33]
+            sc = _UE8M0_LUT[blk[0]]
+            ref_f8[r, b * 32 : (b + 1) * 32] = _FP8_E4M3FN_SAFE_LUT[blk[1:]] * sc
+    assert np.array_equal(got_f8, ref_f8)
+
+    # 4. MXFP8 (46): 132 bytes per 128 vals (4B UE8M0 scales + 128B E4M3FN codes)
+    m8_raw = rng.integers(0, 256, (n_rows, (n_cols // 128) * 132), dtype=np.uint8)
+    for b in range(n_cols // 128):
+        m8_raw[:, b * 132 : b * 132 + 4] = rng.integers(1, 240, (n_rows, 4), dtype=np.uint8)
+    m8_raw[0, 0] = 0xFF  # first 32 vals zeroed
+    m8_raw[0, 1] = 0x00  # subnormal scale 2^-127
+    m8_raw[0, 4 + 32] = 0x7F  # reserved E4M3 -> 0.0
+    got_m8 = dequant_ggml_rows(m8_raw.tobytes(), 46, n_rows, n_cols)
+    assert np.all(got_m8[0, :32] == 0.0) and got_m8[0, 32] == 0.0
+    ref_m8 = np.empty_like(got_m8)
+    for r in range(n_rows):
+        for b in range(n_cols // 128):
+            blk = m8_raw[r, b * 132 : (b + 1) * 132]
+            for s in range(4):
+                sc = _UE8M0_LUT[blk[s]]
+                ref_m8[r, b * 128 + s * 32 : b * 128 + (s + 1) * 32] = (
+                    _FP8_E4M3FN_SAFE_LUT[blk[4 + s * 32 : 4 + (s + 1) * 32]] * sc
+                )
+    assert np.array_equal(got_m8, ref_m8)
+
+
+def test_deepseek41_end_to_end_mapping_engram_and_autopsy(tmp_path: Path) -> None:
+    """Verify DeepSeek-V4.1 (`deepseek41`) mapping, MXFP8/Q6_K decoding, lazy Engram lookup, and autopsy."""
+    from quant.kl_eval.loaders.stq_adapter import _ggml_row_bytes, dequant_ggml_rows
+
+    rng = np.random.default_rng(41)
+    H, F, E, V = 128, 128, 2, 16
+    N_LAYERS = 3
+    EG_DIM, EG_ROWS_L1, EG_ROWS_L2 = 256, 6, 8
+    EG_TOTAL = EG_ROWS_L1 + EG_ROWS_L2
+
+    gguf_buf = bytearray()
+    tensors_meta: dict[str, dict] = {}
+    expected: dict[str, np.ndarray] = {}
+
+    def _align_gguf(align: int = 64) -> None:
+        rem = len(gguf_buf) % align
+        if rem:
+            gguf_buf.extend(b"\x00" * (align - rem))
+
+    def add_f32(bname: str, arr: np.ndarray, hfname: str | None = None) -> np.ndarray:
+        _align_gguf()
+        a = np.ascontiguousarray(arr, dtype=np.float32)
+        off = len(gguf_buf)
+        gguf_buf.extend(a.tobytes())
+        tensors_meta[bname] = {
+            "type": "F32",
+            "type_id": 0,
+            "shape": list(reversed(a.shape)),
+            "bytes": a.nbytes,
+            "offset": off,
+        }
+        if hfname is not None:
+            expected[hfname] = a
+        return a
+
+    def add_bf16(bname: str, arr: np.ndarray, hfname: str) -> np.ndarray:
+        _align_gguf()
+        a = np.ascontiguousarray(arr, dtype=np.float32)
+        u16 = (a.view(np.uint32) >> np.uint32(16)).astype("<u2")
+        off = len(gguf_buf)
+        gguf_buf.extend(u16.tobytes())
+        tensors_meta[bname] = {
+            "type": "BF16",
+            "type_id": 30,
+            "shape": list(reversed(a.shape)),
+            "bytes": u16.nbytes,
+            "offset": off,
+        }
+        expected[hfname] = (u16.astype(np.uint32) << np.uint32(16)).view(np.float32)
+        return expected[hfname]
+
+    def add_mxfp8(bname: str, n_out: int, n_in: int, hfname: str) -> np.ndarray:
+        _align_gguf()
+        rb = _ggml_row_bytes(46, n_in)
+        raw = rng.integers(0, 256, (n_out, rb), dtype=np.uint8)
+        # Keep UE8M0 scales in [120, 130] so values stay well-conditioned in BF16/FP32
+        for b in range(n_in // 128):
+            raw[:, b * 132 : b * 132 + 4] = rng.integers(120, 131, (n_out, 4), dtype=np.uint8)
+        off = len(gguf_buf)
+        raw_b = raw.tobytes()
+        gguf_buf.extend(raw_b)
+        tensors_meta[bname] = {
+            "type": "MXFP8",
+            "type_id": 46,
+            "shape": [n_in, n_out],
+            "bytes": len(raw_b),
+            "offset": off,
+        }
+        expected[hfname] = dequant_ggml_rows(raw_b, 46, n_out, n_in)
+        return expected[hfname]
+
+    # Global tensors
+    add_bf16("token_embd.weight", rng.normal(0.0, 0.2, (V, H)), "embed.weight")
+    add_bf16("output.weight", rng.normal(0.0, 0.2, (V, H)), "head.weight")
+    add_f32("output_norm.weight", rng.uniform(0.5, 1.5, (H,)), "norm.weight")
+
+    # Separate Q6_K Engram section
+    eg_rb = _ggml_row_bytes(14, EG_DIM)
+    eg_raw = rng.integers(0, 256, (EG_TOTAL, eg_rb), dtype=np.uint8)
+    eg_raw[:, 208:210] = np.array([0.25], dtype="<f2").view(np.uint8)
+    eg_payload = eg_raw.tobytes()
+    eg_deq = dequant_ggml_rows(eg_payload, 14, EG_TOTAL, EG_DIM)
+    tensors_meta["per_layer_token_embd.weight"] = {
+        "type": "Q6_K",
+        "type_id": 14,
+        "shape": [EG_DIM, EG_TOTAL],
+        "bytes": len(eg_payload),
+        "offset": 0,
+        "section": "engram",
+    }
+    expected["layers.1.engram.embed.weight"] = eg_deq[:EG_ROWS_L1]
+    expected["layers.2.engram.embed.weight"] = eg_deq[EG_ROWS_L1:]
+
+    experts_buf = bytearray()
+    layout_lines = [f"# experts v8 (n_expert {E})"]
+
+    for lay in range(N_LAYERS):
+        bp, lp = f"blk.{lay}", f"layers.{lay}"
+        add_f32(f"{bp}.attn_sinks.weight", rng.normal(0.0, 0.1, (8,)), f"{lp}.attn.attn_sink")
+        add_mxfp8(f"{bp}.attn_q_a.weight", 128, H, f"{lp}.attn.wq_a.weight")
+        add_mxfp8(f"{bp}.attn_q_b.weight", 128, 128, f"{lp}.attn.wq_b.weight")
+        add_f32(f"{bp}.attn_q_a_norm.weight", rng.uniform(0.5, 1.5, (128,)), f"{lp}.attn.q_norm.weight")
+        add_mxfp8(f"{bp}.attn_kv.weight", 128, H, f"{lp}.attn.wkv.weight")
+        add_f32(f"{bp}.attn_kv_a_norm.weight", rng.uniform(0.5, 1.5, (128,)), f"{lp}.attn.kv_norm.weight")
+        add_mxfp8(f"{bp}.attn_output_a.weight", 128, H, f"{lp}.attn.wo_a.weight")
+        add_mxfp8(f"{bp}.attn_output_b.weight", H, 128, f"{lp}.attn.wo_b.weight")
+        add_f32(f"{bp}.attn_norm.weight", rng.uniform(0.5, 1.5, (H,)), f"{lp}.attn_norm.weight")
+        add_f32(f"{bp}.ffn_norm.weight", rng.uniform(0.5, 1.5, (H,)), f"{lp}.ffn_norm.weight")
+        add_f32(f"{bp}.ffn_gate_inp.weight", rng.normal(0.0, 0.1, (E, H)), f"{lp}.ffn.gate.weight")
+        add_f32(f"{bp}.exp_probs_b.bias", rng.normal(0.0, 0.1, (E,)), f"{lp}.ffn.gate.bias")
+        add_f32(f"{bp}.exp_probs_b_vl.bias", rng.normal(0.0, 0.1, (E,)), f"{lp}.ffn.gate.bias_vl")
+        add_mxfp8(f"{bp}.ffn_gate_shexp.weight", F, H, f"{lp}.ffn.shared_experts.w1.weight")
+        add_mxfp8(f"{bp}.ffn_up_shexp.weight", F, H, f"{lp}.ffn.shared_experts.w3.weight")
+        add_mxfp8(f"{bp}.ffn_down_shexp.weight", H, F, f"{lp}.ffn.shared_experts.w2.weight")
+        add_f32(f"{bp}.hc_attn_fn.weight", rng.normal(0.0, 0.1, (24, 4 * H)), f"{lp}.hc_attn_fn")
+        add_f32(f"{bp}.hc_attn_base.weight", rng.normal(0.0, 0.1, (24,)), f"{lp}.hc_attn_base")
+        add_f32(f"{bp}.hc_attn_scale.weight", rng.normal(0.0, 0.1, (3,)), f"{lp}.hc_attn_scale")
+        add_f32(f"{bp}.hc_ffn_fn.weight", rng.normal(0.0, 0.1, (24, 4 * H)), f"{lp}.hc_ffn_fn")
+        add_f32(f"{bp}.hc_ffn_base.weight", rng.normal(0.0, 0.1, (24,)), f"{lp}.hc_ffn_base")
+        add_f32(f"{bp}.hc_ffn_scale.weight", rng.normal(0.0, 0.1, (3,)), f"{lp}.hc_ffn_scale")
+
+        if lay in (1, 2):
+            add_mxfp8(f"{bp}.engram_kv.weight", 128, 256, f"{lp}.engram.wkv.weight")
+            gate_prod = add_f32(f"{bp}.engram_gate.weight", rng.normal(0.0, 0.2, (4, H)))
+            expected[f"{lp}.engram.q_weight"] = gate_prod
+            expected[f"{lp}.engram.k_weight"] = np.ones((4, H), dtype=np.float32)
+        if lay == 2:
+            add_bf16(f"{bp}.attn_compressor_kv.weight", rng.normal(0.0, 0.1, (128, H)), f"{lp}.attn.compressor.wkv.weight")
+            add_bf16(f"{bp}.attn_compressor_gate.weight", rng.normal(0.0, 0.1, (128, H)), f"{lp}.attn.compressor.wgate.weight")
+            add_f32(f"{bp}.attn_compressor_norm.weight", rng.uniform(0.5, 1.5, (128,)), f"{lp}.attn.compressor.norm.weight")
+            add_bf16(f"{bp}.indexer.attn_q_b.weight", rng.normal(0.0, 0.1, (128, 128)), f"{lp}.attn.indexer.wq_b.weight")
+            add_bf16(f"{bp}.indexer.attn_k.weight", rng.normal(0.0, 0.1, (64, 128)), f"{lp}.attn.indexer.wk.weight")
+            add_f32(f"{bp}.indexer.k_norm.weight", rng.uniform(0.5, 1.5, (64,)), f"{lp}.attn.indexer.k_norm.weight")
+            add_bf16(f"{bp}.indexer.proj.weight", rng.normal(0.0, 0.1, (32, H)), f"{lp}.attn.indexer.weights_proj.weight")
+
+        # Routed PAIR1 experts (mixed W16 + W18)
+        layer_off = len(experts_buf)
+        e_blobs = []
+        e_meta = []
+        for ex in range(E):
+            gt = 196 if ex == 0 else 217
+            dt = 200 if ex == 0 else 219
+            ut = gt
+            gb = rng.integers(0, 256, pair1_trellis_bytes(F, H, pair1_type_info(gt).rate_n), dtype=np.uint8).tobytes()
+            ub = rng.integers(0, 256, pair1_trellis_bytes(F, H, pair1_type_info(ut).rate_n), dtype=np.uint8).tobytes()
+            db = rng.integers(0, 256, pair1_trellis_bytes(H, F, pair1_type_info(dt).rate_n), dtype=np.uint8).tobytes()
+            vecs = b"".join(rng.uniform(0.05, 0.15, H).astype("<f2").tobytes() for _ in range(6))
+            blob = gb + ub + db + vecs
+            mats = dequant_pair1_expert_blob(blob, gt, dt, H, F, up_type=ut)
+            expected[f"{lp}.ffn.experts.{ex}.w1.weight"] = mats["gate"]
+            expected[f"{lp}.ffn.experts.{ex}.w3.weight"] = mats["up"]
+            expected[f"{lp}.ffn.experts.{ex}.w2.weight"] = mats["down"]
+            e_blobs.append(blob)
+            e_meta.append((gt, dt, ut, len(blob)))
+        max_blob = max(m[3] for m in e_meta)
+        layout_lines.append(f"{lay} {e_meta[0][0]} {e_meta[0][1]} {layer_off} {max_blob} {e_meta[0][2]}")
+        for ex, ((gt, dt, ut, blen), blob) in enumerate(zip(e_meta, e_blobs)):
+            layout_lines.append(f"e {lay} {ex} {gt} {dt} {ut} {blen}")
+            experts_buf.extend(blob)
+
+    meta = {
+        "version": 2,
+        "arch": "deepseek41",
+        "gguf_kv": {"general.architecture": "deepseek41"},
+        "geometry": {
+            "block_count": N_LAYERS,
+            "embedding_length": H,
+            "expert_feed_forward_length": F,
+            "expert_count": E,
+        },
+        "engram": {
+            "section": "engram",
+            "tensor": "per_layer_token_embd.weight",
+            "type": "Q6_K",
+            "type_id": 14,
+            "rows": EG_TOTAL,
+            "row_values": EG_DIM,
+            "row_bytes": eg_rb,
+            "bytes": len(eg_payload),
+            "ple.layers": [1, 2],
+            "ple.head_vocab_sizes": [2, 4, 3, 5],  # layer 1: 2+4=6, layer 2: 3+5=8
+        },
+        "tensors": tensors_meta,
+    }
+
+    pack_path = tmp_path / f"ds41-tiny{STQ_CONTAINER_EXT}"
+    sections = [
+        ("gguf", bytes(gguf_buf)),
+        ("engram", eg_payload),
+        ("experts.layout", ("\n".join(layout_lines) + "\n").encode("utf-8")),
+        ("experts", bytes(experts_buf)),
+        ("dspark/gguf", b"\x00" * 4096),
+        ("vision/mmproj", b"\x00" * 8192),
+        ("meta", json.dumps(meta).encode("utf-8")),
+    ]
+    _write_v2_container(pack_path, sections)
+
+    with STQAdapter(pack_path) as ad:
+        assert ad.architecture == "deepseek41"
+        assert ad._fuse_moe_experts is False
+        assert set(ad.list_tensors()) == set(expected.keys())
+
+        for k, ref in expected.items():
+            got = ad.load_tensor(k, dtype=torch.float32).numpy()
+            assert got.shape == ref.shape, f"Shape mismatch for {k}: {got.shape} != {ref.shape}"
+            assert np.allclose(got, ref, atol=1e-5, rtol=1e-5), f"Value mismatch for {k}"
+
+        # Verify bit-exact q_weight * k_weight == engram_gate.weight
+        for lay in (1, 2):
+            qw = ad.load_tensor(f"layers.{lay}.engram.q_weight", dtype=torch.float32).numpy()
+            kw = ad.load_tensor(f"layers.{lay}.engram.k_weight", dtype=torch.float32).numpy()
+            assert np.array_equal(qw * kw, expected[f"layers.{lay}.engram.q_weight"])
+
+        # Verify O(1)-RAM lazy streaming Engram row lookup (with duplicates & 2D grid)
+        idx_grid = np.array([[0, 5, 2], [5, 0, 1]], dtype=np.int64)
+        lazy_l1 = ad.load_engram_rows(1, idx_grid, dtype=torch.float32).numpy()
+        assert np.array_equal(lazy_l1, expected["layers.1.engram.embed.weight"][idx_grid])
+        idx_l2 = torch.tensor([7, 0, 7, 3], dtype=torch.int64)
+        lazy_l2 = ad.load_engram_rows(2, idx_l2, dtype=torch.float32).numpy()
+        assert np.array_equal(lazy_l2, expected["layers.2.engram.embed.weight"][idx_l2.numpy()])
+        assert ad.load_engram_rows(1, [], dtype=torch.float32).shape == (0, EG_DIM)
+        with pytest.raises(IndexError):
+            ad.load_engram_rows(1, [EG_ROWS_L1])
+
+        # Verify engram_layers & OOM-safe batched iter_layer_tensors
+        assert ad.engram_layers == (1, 2)
+        l1_tensors = ad.iter_layer_tensors(1, dtype=torch.float32)
+        assert "layers.1.engram.embed.weight" not in l1_tensors
+        l1_expected_no_eg = {
+            k for k in expected if k.startswith("layers.1.") and k != "layers.1.engram.embed.weight"
+        }
+        assert set(l1_tensors.keys()) == l1_expected_no_eg
+        for k, t in l1_tensors.items():
+            assert np.allclose(t.numpy(), expected[k], atol=1e-5, rtol=1e-5), f"iter_layer_tensors mismatch on {k}"
+        l1_with_eg = ad.iter_layer_tensors(1, dtype=torch.float32, include_engram=True)
+        assert "layers.1.engram.embed.weight" in l1_with_eg
+        assert np.allclose(l1_with_eg["layers.1.engram.embed.weight"].numpy(), expected["layers.1.engram.embed.weight"])
+
+        # Verify conserved footprint autopsy
+        aut = ad.autopsy()
+        assert aut["gpu_vram_bytes"] == len(gguf_buf) + len(experts_buf)
+        assert aut["ram_offload_bytes"] == len(eg_payload)
+        assert aut["mtp_excluded_bytes"] == 4096
+        assert aut["visual_excluded_bytes"] == 8192
+        assert (
+            aut["gpu_vram_bytes"]
+            + aut["ram_offload_bytes"]
+            + aut["mtp_excluded_bytes"]
+            + aut["visual_excluded_bytes"]
+            + aut["container_overhead_bytes"]
+            == aut["disk_bytes"]
+        )
+        assert aut["offload_note"] == "Q6_K Engram table (NVMe-streamed)"
+        assert aut["quant_component_map"]["ple_or_engram"] == "q6_k"
+        assert aut["routed_bpw"] > 1.0
+
+    # Fused MoE mode also works for ds41 when requested
+    with STQAdapter(pack_path, fuse_moe_experts=True) as ad_fused:
+        gu = ad_fused.load_tensor("layers.0.ffn.experts.gate_up_proj", dtype=torch.float32).numpy()
+        dn = ad_fused.load_tensor("layers.0.ffn.experts.down_proj", dtype=torch.float32).numpy()
+        assert gu.shape == (E, 2 * F, H) and dn.shape == (E, H, F)
+        assert np.allclose(gu[0, :F], expected["layers.0.ffn.experts.0.w1.weight"], atol=1e-5)
+        assert np.allclose(gu[0, F:], expected["layers.0.ffn.experts.0.w3.weight"], atol=1e-5)
+        assert np.allclose(dn[1], expected["layers.0.ffn.experts.1.w2.weight"], atol=1e-5)
+
+    # P1 fail-closed: mutating engram declared bytes, invalid ple.layers/head_vocab_sizes, or incomplete MoE layout
+    bad_meta = json.loads(json.dumps(meta))
+    bad_meta["tensors"]["per_layer_token_embd.weight"]["bytes"] = 0
+    bad_pack = tmp_path / f"ds41-bad-bytes{STQ_CONTAINER_EXT}"
+    _write_v2_container(
+        bad_pack,
+        [(n, json.dumps(bad_meta).encode("utf-8") if n == "meta" else b) for n, b in sections],
+    )
+    with pytest.raises(ValueError, match="declared bytes"):
+        STQAdapter(bad_pack)
+
+    dup_meta = json.loads(json.dumps(meta))
+    dup_meta["engram"]["ple.layers"] = [1, 1]
+    dup_pack = tmp_path / f"ds41-dup-layers{STQ_CONTAINER_EXT}"
+    _write_v2_container(
+        dup_pack,
+        [(n, json.dumps(dup_meta).encode("utf-8") if n == "meta" else b) for n, b in sections],
+    )
+    with pytest.raises(ValueError, match="duplicate layer"):
+        STQAdapter(dup_pack)
+
+    neg_meta = json.loads(json.dumps(meta))
+    neg_meta["engram"]["ple.head_vocab_sizes"] = [2, -4, 3, 13]
+    neg_pack = tmp_path / f"ds41-neg-vocab{STQ_CONTAINER_EXT}"
+    _write_v2_container(
+        neg_pack,
+        [(n, json.dumps(neg_meta).encode("utf-8") if n == "meta" else b) for n, b in sections],
+    )
+    with pytest.raises(ValueError, match="positive ints"):
+        STQAdapter(neg_pack)
+
+    inc_layout = [line for line in layout_lines if not line.startswith("e 0 1 ")]
+    inc_pack = tmp_path / f"ds41-inc-moe{STQ_CONTAINER_EXT}"
+    _write_v2_container(
+        inc_pack,
+        [(n, ("\n".join(inc_layout) + "\n").encode("utf-8") if n == "experts.layout" else b) for n, b in sections],
+    )
+    with pytest.raises(ValueError, match="incomplete expert layout|truncated|expert"):
+        STQAdapter(inc_pack)
+
+    # Shared engram section helper: tensor omits "section" while meta["engram"]["section"] == "engram"
+    omit_sec_meta = json.loads(json.dumps(meta))
+    omit_sec_meta["tensors"]["per_layer_token_embd.weight"].pop("section", None)
+    omit_sec_pack = tmp_path / f"ds41-engram-sec-fallback{STQ_CONTAINER_EXT}"
+    _write_v2_container(
+        omit_sec_pack,
+        [(n, json.dumps(omit_sec_meta).encode("utf-8") if n == "meta" else b) for n, b in sections],
+    )
+    with STQAdapter(omit_sec_pack) as ad_omit:
+        assert ad_omit.autopsy()["ram_offload_bytes"] == len(eg_payload)
+        assert ad_omit.autopsy()["gpu_vram_bytes"] == len(gguf_buf) + len(experts_buf)
+        got_eg = ad_omit.load_engram_rows(1, [0, 3], dtype=torch.float32).numpy()
+        assert np.array_equal(got_eg, expected["layers.1.engram.embed.weight"][[0, 3]])
+
+    # Fallback loop: blk.1.engram_gate.weight only in dense_i8 (not in meta["tensors"])
+    di8_meta = json.loads(json.dumps(meta))
+    di8_meta["tensors"].pop("blk.1.engram_gate.weight")
+    gate_q_i8 = rng.integers(-100, 101, (4, H), dtype=np.int8)
+    gate_sc = rng.uniform(0.01, 0.05, (4,)).astype("<f4")
+    di8_payload = gate_q_i8.tobytes() + gate_sc.tobytes()
+    di8_meta["dense_i8"] = {
+        "section": "dense_i8",
+        "tensors": {
+            "blk.1.engram_gate.weight": {
+                "offset": 0,
+                "scales_offset": gate_q_i8.nbytes,
+                "in": H,
+                "out": 4,
+            }
+        },
+    }
+    di8_sections = [
+        (n, json.dumps(di8_meta).encode("utf-8") if n == "meta" else b) for n, b in sections
+    ] + [("dense_i8", di8_payload)]
+    di8_pack = tmp_path / f"ds41-engram-gate-di8{STQ_CONTAINER_EXT}"
+    _write_v2_container(di8_pack, di8_sections)
+    with STQAdapter(di8_pack) as ad_di8:
+        assert "layers.1.engram.q_weight" in ad_di8.list_tensors()
+        assert "layers.1.engram.k_weight" in ad_di8.list_tensors()
+        qw_di8 = ad_di8.load_tensor("layers.1.engram.q_weight", dtype=torch.float32).numpy()
+        kw_di8 = ad_di8.load_tensor("layers.1.engram.k_weight", dtype=torch.float32).numpy()
+        expected_gate_di8 = gate_q_i8.astype(np.float32) * gate_sc[:, None]
+        assert qw_di8.shape == (4, H) and kw_di8.shape == (4, H)
+        assert np.allclose(qw_di8 * kw_di8, expected_gate_di8, atol=1e-6)
+
+    # P1 section allowlist: non-PLE/Engram tensor escaping into dspark / vision / custom section must fail closed
+    for bad_sec in ("dspark", "vision", "custom_hidden"):
+        esc_meta = json.loads(json.dumps(meta))
+        esc_meta["tensors"]["blk.0.attn_norm.weight"]["section"] = bad_sec
+        esc_meta["tensors"]["blk.0.attn_norm.weight"]["offset"] = 0
+        esc_sections = [
+            (n, json.dumps(esc_meta).encode("utf-8") if n == "meta" else b) for n, b in sections
+        ] + [(bad_sec, b"\x00" * 4096)]
+        esc_pack = tmp_path / f"ds41-escape-{bad_sec}{STQ_CONTAINER_EXT}"
+        _write_v2_container(esc_pack, esc_sections)
+        with pytest.raises(ValueError, match="disallowed section"):
+            STQAdapter(esc_pack)
+
+    # P1 section allowlist: per_layer_token_embd.weight double-counting via dspark or experts must fail closed
+    for bad_eg_sec in ("dspark", "experts"):
+        dbl_meta = json.loads(json.dumps(meta))
+        dbl_meta["tensors"]["per_layer_token_embd.weight"]["section"] = bad_eg_sec
+        dbl_meta["tensors"]["per_layer_token_embd.weight"]["offset"] = 0
+        dbl_sections = [
+            (n, json.dumps(dbl_meta).encode("utf-8") if n == "meta" else b) for n, b in sections
+        ]
+        if bad_eg_sec == "dspark":
+            dbl_sections.append(("dspark", eg_payload))
+        else:
+            # Make experts section large enough so span check alone wouldn't hide the allowlist check
+            dbl_sections = [
+                (n, (b + b"\x00" * len(eg_payload)) if n == "experts" else b) for n, b in dbl_sections
+            ]
+        dbl_pack = tmp_path / f"ds41-eg-dbl-{bad_eg_sec}{STQ_CONTAINER_EXT}"
+        _write_v2_container(dbl_pack, dbl_sections)
+        with pytest.raises(ValueError, match="disallowed section"):
+            STQAdapter(dbl_pack)
+
+    # P1 section allowlist: meta["engram"]["section"] pointing to dspark must also fail closed
+    eg_meta_bad = json.loads(json.dumps(meta))
+    eg_meta_bad["engram"]["section"] = "dspark"
+    eg_meta_bad["tensors"]["per_layer_token_embd.weight"].pop("section", None)
+    eg_bad_pack = tmp_path / f"ds41-eg-meta-dspark{STQ_CONTAINER_EXT}"
+    _write_v2_container(
+        eg_bad_pack,
+        [(n, json.dumps(eg_meta_bad).encode("utf-8") if n == "meta" else b) for n, b in sections]
+        + [("dspark", eg_payload)],
+    )
+    with pytest.raises(ValueError, match="disallowed"):
+        STQAdapter(eg_bad_pack)
+
+    # P1 section allowlist: companion block redirection (head_i8 / dense_stq / dense_i8 / hc_fp8 -> dspark/vision)
+    companion_cases = [
+        (
+            "head_i8",
+            "dspark",
+            {"section": "dspark", "scales_offset": 0, "in": H, "out": V},
+        ),
+        (
+            "dense_stq",
+            "vision",
+            {
+                "section": "vision",
+                "tensors": {"blk.0.attn_q_a.weight": {"offset": 0, "in": H, "out": 128, "type_id": 196}},
+            },
+        ),
+        (
+            "dense_i8",
+            "dspark",
+            {
+                "section": "dspark",
+                "tensors": {
+                    "blk.0.attn_q_a.weight": {"offset": 0, "scales_offset": 0, "in": H, "out": 128}
+                },
+            },
+        ),
+        (
+            "hc_fp8",
+            "vision",
+            {
+                "section": "vision",
+                "tensors": {"blk.0.hc_attn_fn.weight": {"codes": 0, "scales": 0, "rows": 24, "cols": 4 * H}},
+            },
+        ),
+    ]
+    for comp_name, target_sec, comp_obj in companion_cases:
+        c_meta = json.loads(json.dumps(meta))
+        c_meta[comp_name] = comp_obj
+        c_sections = [
+            (n, json.dumps(c_meta).encode("utf-8") if n == "meta" else b) for n, b in sections
+        ] + [(target_sec, b"\x00" * 65536)]
+        c_pack = tmp_path / f"ds41-comp-{comp_name}-{target_sec}{STQ_CONTAINER_EXT}"
+        _write_v2_container(c_pack, c_sections)
+        with pytest.raises(ValueError, match="disallowed section"):
+            STQAdapter(c_pack)

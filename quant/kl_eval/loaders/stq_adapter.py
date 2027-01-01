@@ -7,13 +7,15 @@ dependencies beyond NumPy and PyTorch. Supports:
     for both MoE routed experts (`experts` + `experts.layout` v6/v7/v8) and dense projections
     (`meta.dense_stq` / `dense_stq` and `stq` sections).
   - Companion container sections: per-row INT8 (`dense_i8`, `head_i8`), per-row FP8 E4M3FN
-    (`hc_fp8`), dense index v3 unquantized tensors (`F32`, `BF16`, `F16`), and raw GGML
-    embedding/PLE payloads (`Q8_0`, `IQ4_NL`, `Q5_0`, `Q4_0`, `F32`, `F16`, `BF16`) with
-    row-sliced lazy shard decoding so multi-gigabyte PLE tables never blow host RAM.
-  - Full `qwen4exp` (Qwen4-35B-A3B) HuggingFace tensor-name mapping, inverse GDN V-head
-    permutation, RMSNorm offset normalization, fused indexer Q/K projection, and conserved
-    container byte-split autopsy (`gpu_vram_gib`, `ram_offload_gib`, `mtp_excluded_gib`,
-    `visual_excluded_gib`, `container_overhead_gib`, `routed_bpw`, `effective_bpw`).
+    (`hc_fp8`), dense index v3 unquantized tensors (`F32`, `BF16`, `F16`), and raw GGML / MXFP
+    payloads (`F32`, `F16`, `BF16`, `Q4_0`, `Q5_0`, `Q8_0`, `IQ4_NL`, `Q4_K`, `Q5_K`, `Q6_K`,
+    `MXFP4`, `MXFP8`) with row-sliced lazy shard/Engram decoding so multi-gigabyte PLE and
+    Engram tables never blow host RAM.
+  - Full `qwen4exp` (Qwen4-35B-A3B) and `deepseek41` (DeepSeek-V4.1-Flash-1214) HuggingFace
+    tensor-name mapping, inverse GDN V-head permutation, RMSNorm offset normalization, fused
+    indexer Q/K projection, lazy Engram row lookup, and conserved container byte-split autopsy
+    (`gpu_vram_gib`, `ram_offload_gib`, `mtp_excluded_gib`, `visual_excluded_gib`,
+    `container_overhead_gib`, `routed_bpw`, `effective_bpw`).
 
 Upstream format attributions:
   - PAIR1_ROWS 25-row trellis codebook table: MIT License (sushi / PAIR1).
@@ -223,6 +225,29 @@ def _build_fp8_e4m3fn_lut() -> np.ndarray:
 
 
 _FP8_E4M3FN_LUT: np.ndarray = _build_fp8_e4m3fn_lut()
+_FP8_E4M3FN_SAFE_LUT: np.ndarray = np.where(np.isnan(_FP8_E4M3FN_LUT), np.float32(0.0), _FP8_E4M3FN_LUT)
+
+
+def _build_ue8m0_lut() -> np.ndarray:
+    u8 = np.arange(256, dtype=np.uint32)
+    bits = np.where(u8 == 0, np.uint32(0x00400000), u8 << np.uint32(23))
+    out = bits.view(np.float32)
+    out[0xFF] = np.float32(0.0)
+    return out
+
+
+def _build_e8m0_half_lut() -> np.ndarray:
+    u8 = np.arange(256, dtype=np.uint32)
+    bits = np.where(u8 < 2, np.uint32(0x00200000) << u8, (u8 - np.uint32(1)) << np.uint32(23))
+    return bits.view(np.float32)
+
+
+_UE8M0_LUT: np.ndarray = _build_ue8m0_lut()
+_E8M0_HALF_LUT: np.ndarray = _build_e8m0_half_lut()
+_KVALUES_MXFP4: np.ndarray = np.array(
+    [0, 1, 2, 3, 4, 6, 8, 12, 0, -1, -2, -3, -4, -6, -8, -12],
+    dtype=np.float32,
+)
 
 _KVALUES_IQ4NL: np.ndarray = np.array(
     [-127, -104, -83, -65, -49, -35, -22, -10, 1, 13, 25, 38, 53, 69, 89, 113],
@@ -450,6 +475,19 @@ def _ggml_row_bytes(type_id: int, n_cols: int) -> int:
         return 4 * n_cols
     if tid in (1, 30):  # F16 / BF16
         return 2 * n_cols
+    if tid in (12, 13, 14):  # Q4_K / Q5_K / Q6_K (256-value super-blocks)
+        if n_cols % 256 != 0:
+            raise ValueError(f"GGML K-quant type_id={tid} requires n_cols multiple of 256, got {n_cols}")
+        nsb = n_cols // 256
+        if tid == 12:
+            return nsb * 144
+        if tid == 13:
+            return nsb * 176
+        return nsb * 210
+    if tid == 46:   # MXFP8 128-value blocks (4 UE8M0 scales + 128 E4M3 codes)
+        if n_cols % 128 != 0:
+            raise ValueError(f"MXFP8 type_id=46 requires n_cols multiple of 128, got {n_cols}")
+        return (n_cols // 128) * 132
     if n_cols % 32 != 0:
         raise ValueError(f"GGML block type_id={tid} requires n_cols multiple of 32, got {n_cols}")
     nb = n_cols // 32
@@ -461,7 +499,22 @@ def _ggml_row_bytes(type_id: int, n_cols: int) -> int:
         return nb * 34
     if tid == 20:   # IQ4_NL
         return nb * 18
+    if tid == 39:   # MXFP4 (1 E8M0 scale + 16 nibble bytes)
+        return nb * 17
+    if tid == 43:   # F8_ROWS / MXFP8 Engram (1 UE8M0 scale + 32 E4M3 codes)
+        return nb * 33
     raise NotImplementedError(f"Unsupported raw GGML type_id={tid} in STQ container")
+
+
+def _unpack_kquant_scales_mins(sc_bytes: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Unpack 8 (scale, min) 6-bit pairs from GGML K-quant 12-byte `scales` array `[..., 12]`."""
+    s0_3 = sc_bytes[..., :4] & np.uint8(63)
+    m0_3 = sc_bytes[..., 4:8] & np.uint8(63)
+    s4_7 = (sc_bytes[..., 8:12] & np.uint8(0x0F)) | ((sc_bytes[..., :4] >> np.uint8(6)) << np.uint8(4))
+    m4_7 = (sc_bytes[..., 8:12] >> np.uint8(4)) | ((sc_bytes[..., 4:8] >> np.uint8(6)) << np.uint8(4))
+    scales = np.concatenate([s0_3, s4_7], axis=-1).astype(np.float32)
+    mins = np.concatenate([m0_3, m4_7], axis=-1).astype(np.float32)
+    return scales, mins
 
 
 def dequant_ggml_rows(
@@ -470,7 +523,7 @@ def dequant_ggml_rows(
     n_rows: int,
     n_cols: int,
 ) -> np.ndarray:
-    """Dequantize `n_rows` contiguous rows of width `n_cols` from a raw GGML payload."""
+    """Dequantize `n_rows` contiguous rows of width `n_cols` from a raw GGML / MXFP payload."""
     tid = int(type_id)
     expected = n_rows * _ggml_row_bytes(tid, n_cols)
     mv = memoryview(raw)
@@ -483,6 +536,54 @@ def dequant_ggml_rows(
     if tid == 30:  # BF16
         u16 = np.frombuffer(mv, dtype="<u2")
         return (u16.astype(np.uint32) << np.uint32(16)).view(np.float32).reshape(n_rows, n_cols)
+
+    if tid == 46:  # MXFP8 128-value blocks: 4 UE8M0 scales + 128 E4M3FN codes
+        nb128 = n_cols // 128
+        arr = np.frombuffer(mv, dtype=np.uint8).reshape(n_rows, nb128, 132)
+        sc = _UE8M0_LUT[arr[:, :, :4]].reshape(n_rows, nb128, 4, 1)
+        vals = _FP8_E4M3FN_SAFE_LUT[arr[:, :, 4:]].reshape(n_rows, nb128, 4, 32)
+        return (vals * sc).reshape(n_rows, n_cols)
+
+    if tid == 14:  # Q6_K: 256-value super-blocks (128 ql + 64 qh + 16 int8 scales + 2 f16 d)
+        nsb = n_cols // 256
+        arr = np.frombuffer(mv, dtype=np.uint8).reshape(n_rows, nsb, 210)
+        ql = arr[:, :, :128].reshape(n_rows, nsb, 2, 64)
+        qh = arr[:, :, 128:192].reshape(n_rows, nsb, 2, 32)
+        sc = arr[:, :, 192:208].view(np.int8).astype(np.float32).reshape(n_rows, nsb, 2, 8)
+        d = np.ascontiguousarray(arr[:, :, 208:210]).view("<f2").astype(np.float32).reshape(n_rows, nsb, 1, 1)
+        q1 = ((ql[:, :, :, :32] & np.uint8(0x0F)) | (((qh >> np.uint8(0)) & np.uint8(3)) << np.uint8(4))).astype(np.int16) - 32
+        q2 = ((ql[:, :, :, 32:] & np.uint8(0x0F)) | (((qh >> np.uint8(2)) & np.uint8(3)) << np.uint8(4))).astype(np.int16) - 32
+        q3 = ((ql[:, :, :, :32] >> np.uint8(4)) | (((qh >> np.uint8(4)) & np.uint8(3)) << np.uint8(4))).astype(np.int16) - 32
+        q4 = ((ql[:, :, :, 32:] >> np.uint8(4)) | (((qh >> np.uint8(6)) & np.uint8(3)) << np.uint8(4))).astype(np.int16) - 32
+        q_all = np.concatenate([q1, q2, q3, q4], axis=-1).reshape(n_rows, nsb, 2, 8, 16).astype(np.float32)
+        return (q_all * (d[:, :, :, :, None] * sc[:, :, :, :, None])).reshape(n_rows, n_cols)
+
+    if tid == 12:  # Q4_K: 256-value super-blocks (2 f16 d + 2 f16 dmin + 12 scales + 128 qs)
+        nsb = n_cols // 256
+        arr = np.frombuffer(mv, dtype=np.uint8).reshape(n_rows, nsb, 144)
+        d = np.ascontiguousarray(arr[:, :, :2]).view("<f2").astype(np.float32).reshape(n_rows, nsb, 1, 1)
+        dmin = np.ascontiguousarray(arr[:, :, 2:4]).view("<f2").astype(np.float32).reshape(n_rows, nsb, 1, 1)
+        sc, mn = _unpack_kquant_scales_mins(arr[:, :, 4:16])
+        qs = arr[:, :, 16:144].reshape(n_rows, nsb, 4, 32)
+        lo = (qs & np.uint8(0x0F)).astype(np.float32)
+        hi = (qs >> np.uint8(4)).astype(np.float32)
+        q_all = np.stack([lo, hi], axis=3).reshape(n_rows, nsb, 8, 32)
+        return (q_all * (d * sc[:, :, :, None]) - (dmin * mn[:, :, :, None])).reshape(n_rows, n_cols)
+
+    if tid == 13:  # Q5_K: 256-value super-blocks (2 f16 d + 2 f16 dmin + 12 scales + 32 qh + 128 qs)
+        nsb = n_cols // 256
+        arr = np.frombuffer(mv, dtype=np.uint8).reshape(n_rows, nsb, 176)
+        d = np.ascontiguousarray(arr[:, :, :2]).view("<f2").astype(np.float32).reshape(n_rows, nsb, 1, 1)
+        dmin = np.ascontiguousarray(arr[:, :, 2:4]).view("<f2").astype(np.float32).reshape(n_rows, nsb, 1, 1)
+        sc, mn = _unpack_kquant_scales_mins(arr[:, :, 4:16])
+        qh = arr[:, :, 16:48]  # [n_rows, nsb, 32]
+        qs = arr[:, :, 48:176].reshape(n_rows, nsb, 4, 32)
+        shifts = np.arange(8, dtype=np.uint8).reshape(1, 1, 8, 1)
+        hi_bits = (((qh[:, :, None, :] >> shifts) & np.uint8(1)) << np.uint8(4))  # [n_rows, nsb, 8, 32]
+        lo = qs & np.uint8(0x0F)
+        hi = qs >> np.uint8(4)
+        q_all = (np.stack([lo, hi], axis=3).reshape(n_rows, nsb, 8, 32) | hi_bits).astype(np.float32)
+        return (q_all * (d * sc[:, :, :, None]) - (dmin * mn[:, :, :, None])).reshape(n_rows, n_cols)
 
     nb = n_cols // 32
     if tid == 8:  # Q8_0: 2B f16 d + 32B int8
@@ -514,6 +615,18 @@ def dequant_ggml_rows(
         lo = ((qs & 0x0F) | bit_lo).astype(np.float32) - 16.0
         hi = ((qs >> 4) | bit_hi).astype(np.float32) - 16.0
         return (np.concatenate([lo, hi], axis=2) * d).reshape(n_rows, n_cols)
+    if tid == 39:  # MXFP4: 1B E8M0 scale (half) + 16B nibbles (lo=0..15, hi=16..31)
+        arr = np.frombuffer(mv, dtype=np.uint8).reshape(n_rows, nb, 17)
+        d = _E8M0_HALF_LUT[arr[:, :, 0]][:, :, None]
+        qs = arr[:, :, 1:]
+        lo = _KVALUES_MXFP4[qs & 0x0F]
+        hi = _KVALUES_MXFP4[qs >> 4]
+        return (np.concatenate([lo, hi], axis=2) * d).reshape(n_rows, n_cols)
+    if tid == 43:  # F8_ROWS / MXFP8 Engram: 1B UE8M0 scale + 32B E4M3FN codes
+        arr = np.frombuffer(mv, dtype=np.uint8).reshape(n_rows, nb, 33)
+        sc = _UE8M0_LUT[arr[:, :, 0]][:, :, None]
+        vals = _FP8_E4M3FN_SAFE_LUT[arr[:, :, 1:]]
+        return (vals * sc).reshape(n_rows, n_cols)
     raise NotImplementedError(f"Unsupported raw GGML type_id={tid}")
 
 
@@ -1028,6 +1141,50 @@ def _qwen4_ple_shard_count(total_rows: int) -> int:
 
 
 # ---------------------------------------------------------------------------
+# DeepSeek-V4.1-Flash (`deepseek41`) GGUF -> HF tensor name mapping
+# ---------------------------------------------------------------------------
+
+_DEEPSEEK41_GLOBAL_MAP: dict[str, str] = {
+    "token_embd.weight": "embed.weight",
+    "output.weight": "head.weight",
+    "output_norm.weight": "norm.weight",
+}
+
+_DEEPSEEK41_LAYER_MAP: dict[str, str] = {
+    "attn_sinks.weight": "attn.attn_sink",
+    "attn_q_a.weight": "attn.wq_a.weight",
+    "attn_q_b.weight": "attn.wq_b.weight",
+    "attn_q_a_norm.weight": "attn.q_norm.weight",
+    "attn_kv.weight": "attn.wkv.weight",
+    "attn_kv_a_norm.weight": "attn.kv_norm.weight",
+    "attn_output_a.weight": "attn.wo_a.weight",
+    "attn_output_b.weight": "attn.wo_b.weight",
+    "attn_compressor_kv.weight": "attn.compressor.wkv.weight",
+    "attn_compressor_gate.weight": "attn.compressor.wgate.weight",
+    "attn_compressor_norm.weight": "attn.compressor.norm.weight",
+    "indexer.attn_q_b.weight": "attn.indexer.wq_b.weight",
+    "indexer.attn_k.weight": "attn.indexer.wk.weight",
+    "indexer.k_norm.weight": "attn.indexer.k_norm.weight",
+    "indexer.proj.weight": "attn.indexer.weights_proj.weight",
+    "attn_norm.weight": "attn_norm.weight",
+    "ffn_norm.weight": "ffn_norm.weight",
+    "ffn_gate_inp.weight": "ffn.gate.weight",
+    "exp_probs_b.bias": "ffn.gate.bias",
+    "exp_probs_b_vl.bias": "ffn.gate.bias_vl",
+    "ffn_gate_shexp.weight": "ffn.shared_experts.w1.weight",
+    "ffn_up_shexp.weight": "ffn.shared_experts.w3.weight",
+    "ffn_down_shexp.weight": "ffn.shared_experts.w2.weight",
+    "engram_kv.weight": "engram.wkv.weight",
+    "hc_attn_fn.weight": "hc_attn_fn",
+    "hc_attn_base.weight": "hc_attn_base",
+    "hc_attn_scale.weight": "hc_attn_scale",
+    "hc_ffn_fn.weight": "hc_ffn_fn",
+    "hc_ffn_base.weight": "hc_ffn_base",
+    "hc_ffn_scale.weight": "hc_ffn_scale",
+}
+
+
+# ---------------------------------------------------------------------------
 # QuantMark QuantAdapter implementation
 # ---------------------------------------------------------------------------
 
@@ -1046,20 +1203,26 @@ class STQAdapter(QuantAdapter):
         kv_cache_dtype: str = "bf16",
         engram_dtype: str = "bf16",
         visibility: str = "public",
-        fuse_moe_experts: bool = True,
+        fuse_moe_experts: bool | None = None,
         exact_f64_hadamard: bool = True,
     ):
         self.pack_path = _resolve_pack_file(source, variant=variant)
         self.reader = STQContainerReader(self.pack_path)
-        self._fuse_moe_experts = bool(fuse_moe_experts)
         self._exact_f64 = bool(exact_f64_hadamard)
 
         gguf_kv = self.reader.meta.get("gguf_kv") or {}
-        self.architecture: str = str(gguf_kv.get("general.architecture") or "")
+        self.architecture: str = str(gguf_kv.get("general.architecture") or self.reader.meta.get("arch") or "")
+        if fuse_moe_experts is None:
+            self._fuse_moe_experts = self.architecture != "deepseek41"
+        else:
+            self._fuse_moe_experts = bool(fuse_moe_experts)
         self._logical: dict[str, dict[str, Any]] = {}
+        self._engram_tables: dict[int, dict[str, Any]] = {}
 
         if self.architecture == "qwen4exp":
             self._build_qwen4_index()
+        elif self.architecture == "deepseek41":
+            self._build_deepseek41_index()
         else:
             self._build_generic_pair1_index()
 
@@ -1083,26 +1246,114 @@ class STQAdapter(QuantAdapter):
         )
         self._report = self._compute_autopsy()
 
+    # -- Section allowlist & resolution helpers -----------------------------
+
+    _COMPANION_ALLOWED_SECTIONS: dict[str, frozenset[str]] = {
+        "head_i8": frozenset({"head_i8"}),
+        "dense_i8": frozenset({"dense_i8"}),
+        "dense_stq": frozenset({"dense_stq", "stq"}),
+        "stq": frozenset({"dense_stq", "stq"}),
+        "hc_fp8": frozenset({"hc_fp8"}),
+    }
+
+    def _validated_companion_section(
+        self,
+        block_name: str,
+        block: Any,
+        *,
+        require_present: bool = True,
+    ) -> str:
+        """Resolve and strictly validate the container section for a companion weight block."""
+        if not isinstance(block, dict):
+            raise ValueError(f"Companion block {block_name!r}: metadata entry must be an object")
+        allowed = self._COMPANION_ALLOWED_SECTIONS[block_name]
+        raw = block.get("section")
+        if raw is None or raw == "":
+            sec = block_name
+        elif isinstance(raw, str):
+            sec = raw
+        else:
+            raise ValueError(f"Companion block {block_name!r}: invalid section {raw!r}")
+        if sec not in allowed:
+            raise ValueError(
+                f"Companion block {block_name!r}: disallowed section {sec!r} "
+                f"(expected one of {sorted(allowed)})"
+            )
+        if require_present and sec not in self.reader.sections:
+            raise ValueError(
+                f"Companion block {block_name!r}: references missing container section {sec!r}"
+            )
+        return sec
+
+    def _validated_ggml_tensor_section(self, tname: str, td: Any) -> str:
+        """Resolve and strictly validate the container section for a `meta['tensors']` entry."""
+        if not isinstance(td, dict):
+            raise ValueError(f"GGML tensor {tname!r}: metadata entry must be an object")
+        raw_sec = td.get("section")
+        if tname == "per_layer_token_embd.weight":
+            engram_meta = self.reader.meta.get("engram")
+            engram_sec = engram_meta.get("section") if isinstance(engram_meta, dict) else None
+            if engram_sec is not None and engram_sec != "":
+                if not isinstance(engram_sec, str) or engram_sec not in ("gguf", "engram"):
+                    raise ValueError(
+                        f"GGML tensor {tname!r}: disallowed meta['engram']['section'] {engram_sec!r} "
+                        f"(expected 'gguf' or 'engram')"
+                    )
+            if raw_sec is None or raw_sec == "":
+                if engram_sec:
+                    raw_sec = engram_sec
+                elif self.architecture == "deepseek41" and "engram" in self.reader.sections:
+                    raw_sec = "engram"
+                else:
+                    raw_sec = "gguf"
+            if not isinstance(raw_sec, str):
+                raise ValueError(f"GGML tensor {tname!r}: invalid section {raw_sec!r}")
+            if raw_sec not in ("gguf", "engram"):
+                raise ValueError(
+                    f"GGML tensor {tname!r}: disallowed section {raw_sec!r} "
+                    f"(expected 'gguf' or 'engram')"
+                )
+            sec = raw_sec
+        else:
+            if raw_sec is None or raw_sec == "":
+                sec = "gguf"
+            elif isinstance(raw_sec, str):
+                sec = raw_sec
+            else:
+                raise ValueError(f"GGML tensor {tname!r}: invalid section {raw_sec!r}")
+            if sec != "gguf":
+                raise ValueError(
+                    f"GGML tensor {tname!r}: disallowed section {sec!r} "
+                    f"(non-PLE/Engram tensors must live in 'gguf')"
+                )
+        if sec not in self.reader.sections:
+            raise ValueError(
+                f"GGML tensor {tname!r}: references missing container section {sec!r}"
+            )
+        return sec
+
     # -- Container projection resolver (dense_stq -> dense_i8 -> dense) -----
 
     def _resolve_proj_entry(self, bname: str) -> dict[str, Any]:
-        dstq = (self.reader.meta.get("dense_stq") or {}).get("tensors") or {}
+        dstq_block = self.reader.meta.get("dense_stq") or {}
+        dstq = dstq_block.get("tensors") or {}
         if bname in dstq:
             e = dstq[bname]
             return {
                 "kind": "dense_stq",
-                "section": str((self.reader.meta.get("dense_stq") or {}).get("section") or "dense_stq"),
+                "section": self._validated_companion_section("dense_stq", dstq_block),
                 "offset": int(e["offset"]),
                 "in": int(e["in"]),
                 "out": int(e["out"]),
                 "type_id": int(e["type_id"]),
             }
-        di8 = (self.reader.meta.get("dense_i8") or {}).get("tensors") or {}
+        di8_block = self.reader.meta.get("dense_i8") or {}
+        di8 = di8_block.get("tensors") or {}
         if bname in di8:
             e = di8[bname]
             return {
                 "kind": "dense_i8",
-                "section": str((self.reader.meta.get("dense_i8") or {}).get("section") or "dense_i8"),
+                "section": self._validated_companion_section("dense_i8", di8_block),
                 "offset": int(e["offset"]),
                 "scales_offset": int(e["scales_offset"]),
                 "in": int(e["in"]),
@@ -1148,7 +1399,7 @@ class STQAdapter(QuantAdapter):
             e = tensors[bname]
             return {
                 "kind": "hc_fp8",
-                "section": str(hc_meta.get("section") or "hc_fp8"),
+                "section": self._validated_companion_section("hc_fp8", hc_meta),
                 "codes": int(e["codes"]),
                 "scales": int(e["scales"]),
                 "rows": int(e["rows"]),
@@ -1196,10 +1447,11 @@ class STQAdapter(QuantAdapter):
         if "token_embd.weight" not in gguf_tensors:
             raise KeyError("Missing token_embd.weight in meta['tensors']")
         te = gguf_tensors["token_embd.weight"]
+        te_sec = self._validated_ggml_tensor_section("token_embd.weight", te)
         te_cols, te_rows = int(te["shape"][0]), int(te["shape"][1])
         self._logical[f"{pfx}.embed_tokens.weight"] = {
             "kind": "ggml_slice",
-            "section": "gguf",
+            "section": te_sec,
             "offset": int(te["offset"]),
             "type_id": int(te["type_id"]),
             "row_start": 0,
@@ -1208,11 +1460,12 @@ class STQAdapter(QuantAdapter):
         }
 
         # 2. LM head (head_i8 or fallback)
-        if "head_i8" in self.reader.meta and "head_i8" in self.reader.sections:
+        if "head_i8" in self.reader.meta and self.reader.meta["head_i8"] is not None:
             h8 = self.reader.meta["head_i8"]
+            h8_sec = self._validated_companion_section("head_i8", h8)
             self._logical["lm_head.weight"] = {
                 "kind": "dense_i8",
-                "section": str(h8.get("section") or "head_i8"),
+                "section": h8_sec,
                 "offset": 0,
                 "scales_offset": int(h8["scales_offset"]),
                 "in": int(h8["in"]),
@@ -1220,9 +1473,10 @@ class STQAdapter(QuantAdapter):
             }
         elif "output.weight" in gguf_tensors:
             ow = gguf_tensors["output.weight"]
+            ow_sec = self._validated_ggml_tensor_section("output.weight", ow)
             self._logical["lm_head.weight"] = {
                 "kind": "ggml_slice",
-                "section": "gguf",
+                "section": ow_sec,
                 "offset": int(ow["offset"]),
                 "type_id": int(ow["type_id"]),
                 "row_start": 0,
@@ -1431,6 +1685,7 @@ class STQAdapter(QuantAdapter):
                 if "per_layer_token_embd.weight" not in gguf_tensors:
                     raise KeyError("Missing per_layer_token_embd.weight in meta['tensors']")
                 ple_t = gguf_tensors["per_layer_token_embd.weight"]
+                ple_sec = self._validated_ggml_tensor_section("per_layer_token_embd.weight", ple_t)
                 ple_cols, ple_rows = int(ple_t["shape"][0]), int(ple_t["shape"][1])
                 n_shards = _qwen4_ple_shard_count(ple_rows)
                 if n_shards > 1:
@@ -1438,7 +1693,7 @@ class STQAdapter(QuantAdapter):
                     for s_idx in range(n_shards):
                         self._logical[f"{lp}.ple.ple_embedding.ngram_embedding.shard_{s_idx}.weight"] = {
                             "kind": "ggml_slice",
-                            "section": "gguf",
+                            "section": ple_sec,
                             "offset": int(ple_t["offset"]),
                             "type_id": int(ple_t["type_id"]),
                             "row_start": s_idx * rows_per_shard,
@@ -1448,13 +1703,266 @@ class STQAdapter(QuantAdapter):
                 else:
                     self._logical[f"{lp}.ple.ple_embedding.ngram_embedding.weight"] = {
                         "kind": "ggml_slice",
-                        "section": "gguf",
+                        "section": ple_sec,
                         "offset": int(ple_t["offset"]),
                         "type_id": int(ple_t["type_id"]),
                         "row_start": 0,
                         "row_count": ple_rows,
                         "n_cols": ple_cols,
                     }
+
+    # -- DeepSeek-V4.1-Flash (`deepseek41`) logical index builder -----------
+
+    def _build_deepseek41_index(self) -> None:
+        meta = self.reader.meta
+        geom = meta.get("geometry") or {}
+        kv = meta.get("gguf_kv") or {}
+
+        def _gint(key: str) -> int:
+            v = geom.get(key)
+            if v is None:
+                v = kv.get(f"deepseek41.{key}")
+            if v is None:
+                raise KeyError(f"deepseek41: missing geometry key {key!r}")
+            return int(v)
+
+        n_layers = _gint("block_count")
+        n_embd = _gint("embedding_length")
+        n_ff = _gint("expert_feed_forward_length")
+        n_experts = _gint("expert_count")
+
+        self._n_embd = n_embd
+        self._n_ff = n_ff
+        self._n_experts = n_experts
+        self._n_layers = n_layers
+
+        tensors = meta.get("tensors") or {}
+        dstq = (meta.get("dense_stq") or {}).get("tensors") or {}
+        di8 = (meta.get("dense_i8") or {}).get("tensors") or {}
+
+        def _ggml_entry(bname: str, td: dict[str, Any]) -> dict[str, Any]:
+            sec = self._validated_ggml_tensor_section(bname, td)
+            raw_shape = [int(d) for d in td["shape"]]
+            n_cols = raw_shape[0]
+            n_rows = 1
+            for d in raw_shape[1:]:
+                n_rows *= d
+            py_shape = tuple(reversed(raw_shape))
+            return {
+                "kind": "ggml_slice",
+                "section": sec,
+                "offset": int(td["offset"]),
+                "type_id": int(td["type_id"]),
+                "row_start": 0,
+                "row_count": n_rows,
+                "n_cols": n_cols,
+                "shape": py_shape,
+            }
+
+        def _resolve_ds41_tensor(bname: str) -> dict[str, Any]:
+            if bname in dstq or bname in di8:
+                return self._resolve_proj_entry(bname)
+            if bname in tensors:
+                return _ggml_entry(bname, tensors[bname])
+            raise KeyError(f"deepseek41: missing tensor {bname!r} in pack metadata")
+
+        def _register_layer_tensor(lay: int, suf: str, entry: dict[str, Any]) -> None:
+            if suf == "engram_gate.weight":
+                # Pack fuses (engram.q_weight * engram.k_weight) into engram_gate.weight.
+                # DeepSeek-V4.1 only ever uses the elementwise product `q_weight * k_weight`,
+                # so exposing `q_weight = engram_gate` and `k_weight = ones` is bit-exact.
+                q_key = f"layers.{lay}.engram.q_weight"
+                if q_key in self._logical:
+                    return
+                gate_shape = (
+                    tuple(entry["shape"])
+                    if "shape" in entry
+                    else (int(entry["out"]), int(entry["in"]))
+                )
+                self._logical[q_key] = entry
+                self._logical[f"layers.{lay}.engram.k_weight"] = {
+                    "kind": "ones_const",
+                    "shape": gate_shape,
+                    "synthetic": True,
+                }
+            elif suf in _DEEPSEEK41_LAYER_MAP:
+                hfname = f"layers.{lay}.{_DEEPSEEK41_LAYER_MAP[suf]}"
+                if hfname not in self._logical:
+                    self._logical[hfname] = entry
+
+        # 1. Global tensors (embed, head, final norm)
+        for bname, hfname in _DEEPSEEK41_GLOBAL_MAP.items():
+            if bname == "output.weight" and "head_i8" in meta and meta["head_i8"] is not None:
+                h8 = meta["head_i8"]
+                h8_sec = self._validated_companion_section("head_i8", h8)
+                self._logical[hfname] = {
+                    "kind": "dense_i8",
+                    "section": h8_sec,
+                    "offset": 0,
+                    "scales_offset": int(h8["scales_offset"]),
+                    "in": int(h8["in"]),
+                    "out": int(h8["out"]),
+                }
+            elif bname in tensors or bname in dstq or bname in di8:
+                self._logical[hfname] = _resolve_ds41_tensor(bname)
+
+        # 2. Per-layer non-expert tensors
+        for bname in sorted(tensors.keys()):
+            if bname in _DEEPSEEK41_GLOBAL_MAP or bname == "per_layer_token_embd.weight":
+                continue
+            m = re.match(r"^blk\.(\d+)\.(.+)$", bname)
+            if m is None:
+                continue
+            lay = int(m.group(1))
+            suf = m.group(2)
+            if suf == "engram_gate.weight" or suf in _DEEPSEEK41_LAYER_MAP:
+                _register_layer_tensor(lay, suf, _resolve_ds41_tensor(bname))
+
+        # Also map any dense_stq / dense_i8 layer overrides not duplicated in meta["tensors"]
+        for extra_map in (dstq, di8):
+            for bname in sorted(extra_map.keys()):
+                m = re.match(r"^blk\.(\d+)\.(.+)$", bname)
+                if m is None:
+                    continue
+                lay, suf = int(m.group(1)), m.group(2)
+                if suf == "engram_gate.weight" or suf in _DEEPSEEK41_LAYER_MAP:
+                    _register_layer_tensor(lay, suf, self._resolve_proj_entry(bname))
+
+        # 3. NVMe-streamed Engram tables split per engram layer (e.g. layers 1 and 14)
+        engram_meta = meta.get("engram") or {}
+        if "per_layer_token_embd.weight" in tensors:
+            et = tensors["per_layer_token_embd.weight"]
+            eg_shape = et.get("shape")
+            if not isinstance(eg_shape, (list, tuple)) or len(eg_shape) != 2:
+                raise ValueError(f"deepseek41: invalid Engram table shape {eg_shape!r}")
+            eg_sec = self._validated_ggml_tensor_section("per_layer_token_embd.weight", et)
+            eg_cols, eg_total_rows = int(eg_shape[0]), int(eg_shape[1])
+            eg_tid = int(et["type_id"])
+            eg_off = int(et["offset"])
+            raw_eg_layers = engram_meta.get("ple.layers") or kv.get("deepseek41.ple.layers") or []
+            if not isinstance(raw_eg_layers, (list, tuple)) or len(raw_eg_layers) == 0:
+                raise ValueError("deepseek41: per_layer_token_embd.weight present but ple.layers is empty")
+            eg_layers: list[int] = []
+            for x in raw_eg_layers:
+                if not isinstance(x, int) or isinstance(x, bool) or x < 0 or x >= n_layers:
+                    raise ValueError(f"deepseek41: invalid Engram layer index {x!r} (n_layers={n_layers})")
+                eg_layers.append(x)
+            if len(set(eg_layers)) != len(eg_layers):
+                raise ValueError(f"deepseek41: duplicate layer index in ple.layers={eg_layers!r}")
+
+            raw_head_sizes = (
+                engram_meta.get("ple.head_vocab_sizes") or kv.get("deepseek41.ple.head_vocab_sizes") or []
+            )
+            if not isinstance(raw_head_sizes, (list, tuple)):
+                raise ValueError(f"deepseek41: invalid ple.head_vocab_sizes={raw_head_sizes!r}")
+            head_sizes: list[int] = []
+            for x in raw_head_sizes:
+                if not isinstance(x, int) or isinstance(x, bool) or x <= 0:
+                    raise ValueError(f"deepseek41: ple.head_vocab_sizes entries must be positive ints, got {x!r}")
+                head_sizes.append(x)
+
+            if head_sizes and len(head_sizes) % len(eg_layers) == 0:
+                per_layer = len(head_sizes) // len(eg_layers)
+                layer_rows = [
+                    sum(head_sizes[i * per_layer : (i + 1) * per_layer]) for i in range(len(eg_layers))
+                ]
+                if sum(layer_rows) != eg_total_rows:
+                    raise ValueError(
+                        f"deepseek41: engram head_vocab_sizes sum {sum(layer_rows)} != table rows {eg_total_rows}"
+                    )
+            elif len(eg_layers) == 1 and not head_sizes:
+                layer_rows = [eg_total_rows]
+            else:
+                raise ValueError(
+                    f"deepseek41: cannot partition {eg_total_rows} engram rows across layers {eg_layers} "
+                    f"without matching ple.head_vocab_sizes"
+                )
+            cur_row = 0
+            for lay, nrows in zip(eg_layers, layer_rows):
+                spec = {
+                    "kind": "ggml_slice",
+                    "section": eg_sec,
+                    "offset": eg_off,
+                    "type_id": eg_tid,
+                    "row_start": cur_row,
+                    "row_count": nrows,
+                    "n_cols": eg_cols,
+                    "shape": (nrows, eg_cols),
+                }
+                self._logical[f"layers.{lay}.engram.embed.weight"] = spec
+                self._engram_tables[lay] = spec
+                cur_row += nrows
+
+        # 4. Routed MoE experts (PAIR1 v8)
+        if self.reader.expert_layout is not None:
+            for layer in range(n_layers):
+                present = [ex for ex in range(n_experts) if (layer, ex) in self.reader.expert_layout.experts]
+                if not present:
+                    continue
+                if len(present) != n_experts:
+                    raise ValueError(
+                        f"deepseek41: incomplete expert layout on layer {layer}: {len(present)}/{n_experts}"
+                    )
+                if self._fuse_moe_experts:
+                    self._logical[f"layers.{layer}.ffn.experts.gate_up_proj"] = {
+                        "kind": "moe_fused_gate_up",
+                        "layer": layer,
+                    }
+                    self._logical[f"layers.{layer}.ffn.experts.down_proj"] = {
+                        "kind": "moe_fused_down",
+                        "layer": layer,
+                    }
+                else:
+                    for ex in range(n_experts):
+                        for hf_w, proj in (("w1", "gate"), ("w3", "up"), ("w2", "down")):
+                            self._logical[f"layers.{layer}.ffn.experts.{ex}.{hf_w}.weight"] = {
+                                "kind": "moe_single",
+                                "layer": layer,
+                                "expert": ex,
+                                "proj": proj,
+                            }
+
+    @property
+    def engram_layers(self) -> tuple[int, ...]:
+        """Sorted layer indices that have an NVMe-streamed Engram table registered."""
+        return tuple(sorted(self._engram_tables.keys()))
+
+    def load_engram_rows(
+        self,
+        layer_idx: int,
+        row_indices: np.ndarray | torch.Tensor | list[int],
+        *,
+        device: torch.device | str = "cpu",
+        dtype: torch.dtype = torch.bfloat16,
+    ) -> torch.Tensor:
+        """Lazily read & dequantize only the requested Engram rows for `layer_idx` (O(len(unique)) RAM)."""
+        if layer_idx not in self._engram_tables:
+            raise KeyError(f"No Engram table registered for layer {layer_idx}")
+        spec = self._engram_tables[layer_idx]
+        idx_np = np.asarray(
+            row_indices.detach().cpu().numpy() if isinstance(row_indices, torch.Tensor) else row_indices,
+            dtype=np.int64,
+        )
+        orig_shape = idx_np.shape
+        flat = idx_np.reshape(-1)
+        if flat.size == 0:
+            return torch.empty((*orig_shape, spec["n_cols"]), dtype=dtype, device=device)
+        if int(flat.min()) < 0 or int(flat.max()) >= spec["row_count"]:
+            raise IndexError(
+                f"Engram row index out of range [0, {spec['row_count']}) for layer {layer_idx}: "
+                f"min={int(flat.min())}, max={int(flat.max())}"
+            )
+        uniq, inv = np.unique(flat, return_inverse=True)
+        row_bytes = _ggml_row_bytes(spec["type_id"], spec["n_cols"])
+        base_off = spec["offset"] + spec["row_start"] * row_bytes
+        buf = bytearray(uniq.size * row_bytes)
+        mv = memoryview(buf)
+        sec = spec["section"]
+        for i, r in enumerate(uniq.tolist()):
+            mv[i * row_bytes : (i + 1) * row_bytes] = self.reader.read_slice(sec, base_off + r * row_bytes, row_bytes)
+        deq_uniq = dequant_ggml_rows(buf, spec["type_id"], int(uniq.size), spec["n_cols"])
+        gathered = deq_uniq[inv].reshape(*orig_shape, spec["n_cols"])
+        return torch.from_numpy(np.ascontiguousarray(gathered)).to(device=device, dtype=dtype)
 
     # -- Generic PAIR1 fallback index (for non-qwen4exp containers) ---------
 
@@ -1468,9 +1976,9 @@ class STQAdapter(QuantAdapter):
             block = self.reader.meta.get(sec_key)
             if not isinstance(block, dict) or not isinstance(block.get("tensors"), dict):
                 continue
-            sec_name = str(block.get("section") or sec_key)
-            if sec_name not in self.reader.sections:
+            if not block["tensors"]:
                 continue
+            sec_name = self._validated_companion_section(sec_key, block)
             for tname, td in block["tensors"].items():
                 if not isinstance(td, dict) or "type_id" not in td or not is_pair1_type(td["type_id"]):
                     continue
@@ -1506,6 +2014,8 @@ class STQAdapter(QuantAdapter):
         kind = e["kind"]
         if kind == "i64_const":
             return np.asarray(e["values"], dtype=np.int64)
+        if kind == "ones_const":
+            return np.ones(tuple(e["shape"]), dtype=np.float32)
 
         if kind == "dense_raw":
             de: DenseIndexEntry = e["entry"]
@@ -1547,6 +2057,8 @@ class STQAdapter(QuantAdapter):
             rel_off = e["offset"] + e["row_start"] * row_bytes
             raw = self.reader.read_slice(e["section"], rel_off, e["row_count"] * row_bytes)
             arr = dequant_ggml_rows(raw, e["type_id"], e["row_count"], e["n_cols"])
+            if "shape" in e:
+                arr = arr.reshape(tuple(e["shape"]))
         elif kind == "concat_axis0":
             arr = np.concatenate([self._decode_entry_numpy(p) for p in e["parts"]], axis=0)
         elif kind == "moe_single":
@@ -1667,6 +2179,80 @@ class STQAdapter(QuantAdapter):
         t = torch.from_numpy(np.ascontiguousarray(arr))
         return t.to(device=device, dtype=dtype) if t.is_floating_point() else t.to(device=device)
 
+    def iter_layer_tensors(
+        self,
+        layer_idx: int,
+        *,
+        device: torch.device | str = "cpu",
+        dtype: torch.dtype = torch.bfloat16,
+        include_engram: bool = False,
+    ) -> dict[str, torch.Tensor]:
+        """Load all logical tensors belonging to ``layer_idx`` with batched parallel MoE decoding.
+
+        Multi-hundred-million-row NVMe Engram tables (``layers.{L}.engram.embed.weight``) are
+        skipped by default (``include_engram=False``) to avoid OOM; use ``load_engram_rows`` for
+        on-demand row lookups or pass ``include_engram=True`` to materialize them explicitly.
+        """
+        prefix_start = (f"layers.{layer_idx}.", f"blk.{layer_idx}.")
+        prefix_mid = f".layers.{layer_idx}."
+        out: dict[str, torch.Tensor] = {}
+        moe_single_by_expert: dict[int, list[tuple[str, str]]] = {}
+
+        for name in self.list_tensors():
+            if not (name.startswith(prefix_start) or prefix_mid in name):
+                continue
+            if not include_engram and layer_idx in self._engram_tables and name == f"layers.{layer_idx}.engram.embed.weight":
+                continue
+            e = self._logical[name]
+            if e["kind"] == "moe_single":
+                moe_single_by_expert.setdefault(int(e["expert"]), []).append((name, str(e["proj"])))
+                continue
+            out[name] = self.load_tensor(name, device=device, dtype=dtype)
+
+        if moe_single_by_expert:
+            assert self.reader.expert_layout is not None
+            ex_ids = sorted(moe_single_by_expert.keys())
+            refs = {ex: self.reader.expert_layout.experts[(layer_idx, ex)] for ex in ex_ids}
+            base_off = min(r.offset for r in refs.values())
+            end_off = max(r.offset + r.size for r in refs.values())
+            layer_mv = memoryview(self.reader.read_slice("experts", base_off, end_off - base_off))
+            use_f64 = self._exact_f64
+            nh, nf = self._n_embd, self._n_ff
+
+            def _decode_expert(ex: int) -> tuple[int, dict[str, np.ndarray]]:
+                ref = refs[ex]
+                rel = ref.offset - base_off
+                projs = tuple(p for _, p in moe_single_by_expert[ex])
+                mats = dequant_pair1_expert_blob(
+                    layer_mv[rel : rel + ref.size],
+                    ref.gu_type,
+                    ref.d_type,
+                    nh,
+                    nf,
+                    up_type=ref.up_type,
+                    projs=projs,
+                    use_f64=use_f64,
+                    out_dtype=np.float32,
+                )
+                return ex, mats
+
+            workers = min(8, max(1, os.cpu_count() or 1), len(ex_ids))
+            if workers <= 1 or len(ex_ids) <= 2:
+                decoded = (_decode_expert(ex) for ex in ex_ids)
+                for ex, mats in decoded:
+                    for tname, proj in moe_single_by_expert[ex]:
+                        out[tname] = torch.from_numpy(np.ascontiguousarray(mats[proj])).to(
+                            device=device, dtype=dtype
+                        )
+            else:
+                with ThreadPoolExecutor(max_workers=workers) as pool:
+                    for ex, mats in pool.map(_decode_expert, ex_ids):
+                        for tname, proj in moe_single_by_expert[ex]:
+                            out[tname] = torch.from_numpy(np.ascontiguousarray(mats[proj])).to(
+                                device=device, dtype=dtype
+                            )
+        return out
+
     # -- Conserved container footprint autopsy ------------------------------
 
     @staticmethod
@@ -1715,39 +2301,56 @@ class STQAdapter(QuantAdapter):
         if not isinstance(gguf_tensors, dict):
             raise ValueError("meta['tensors'] must be a mapping")
 
-        # Validate every declared GGML tensor's geometry, section bounds, optional `bytes`, and non-overlap
+        # Validate companion block section allowlists unconditionally (prevents VRAM accounting escape)
+        for comp_name in ("head_i8", "dense_i8", "dense_stq", "stq", "hc_fp8"):
+            block = meta.get(comp_name)
+            if block is None:
+                continue
+            has_payload = comp_name == "head_i8" or bool(isinstance(block, dict) and block.get("tensors"))
+            self._validated_companion_section(comp_name, block, require_present=has_payload)
+
+        # Validate every declared GGML tensor's allowlisted section, geometry, bounds, optional `bytes`, and non-overlap
         gguf_spans: dict[str, tuple[int, int]] = {}
+        gguf_sections: dict[str, str] = {}
         if gguf_tensors:
-            if "gguf" not in self.reader.sections:
-                raise ValueError("meta['tensors'] is non-empty but container has no 'gguf' section")
-            gguf_sec_size = self.reader.sections["gguf"].size
-            intervals: list[tuple[int, int, str]] = []
+            intervals_by_sec: dict[str, list[tuple[int, int, str]]] = {}
             for tname, td in gguf_tensors.items():
-                off, sz = self._validated_gguf_tensor_span(tname, td, gguf_sec_size)
+                sec_name = self._validated_ggml_tensor_section(tname, td)
+                sec_size = self.reader.sections[sec_name].size
+                off, sz = self._validated_gguf_tensor_span(tname, td, sec_size)
                 gguf_spans[tname] = (off, sz)
+                gguf_sections[tname] = sec_name
                 if sz > 0:
-                    intervals.append((off, off + sz, tname))
-            intervals.sort()
-            for (s0, e0, n0), (s1, _e1, n1) in zip(intervals, intervals[1:]):
-                if e0 > s1:
-                    raise ValueError(
-                        f"Overlapping GGML tensors in 'gguf' section: {n0!r} [{s0}, {e0}) and {n1!r} starts at {s1}"
-                    )
+                    intervals_by_sec.setdefault(sec_name, []).append((off, off + sz, tname))
+            for sec_name, intervals in intervals_by_sec.items():
+                intervals.sort()
+                for (s0, e0, n0), (s1, _e1, n1) in zip(intervals, intervals[1:]):
+                    if e0 > s1:
+                        raise ValueError(
+                            f"Overlapping GGML tensors in {sec_name!r} section: "
+                            f"{n0!r} [{s0}, {e0}) and {n1!r} starts at {s1}"
+                        )
 
         ram_offload_bytes = 0
         offload_note = ""
         ple_precision = "none"
+        ple_in_gguf = False
         if "per_layer_token_embd.weight" in gguf_spans:
             ple_t = gguf_tensors["per_layer_token_embd.weight"]
+            ple_sec = gguf_sections["per_layer_token_embd.weight"]
+            ple_in_gguf = ple_sec == "gguf"
             ram_offload_bytes = gguf_spans["per_layer_token_embd.weight"][1]
             ple_type = str(ple_t.get("type") or "quant")
             ple_precision = ple_type.lower()
-            offload_note = f"{ple_type} PLE table resident in host RAM"
+            if ple_sec == "engram" or self.architecture == "deepseek41":
+                offload_note = f"{ple_type} Engram table (NVMe-streamed)"
+            else:
+                offload_note = f"{ple_type} PLE table resident in host RAM"
 
         mtp_bytes = sum(
             sec.size
             for name, sec in self.reader.sections.items()
-            if name == "dflash2" or name == "mtp" or name.startswith("mtp/")
+            if name in ("dflash2", "mtp", "dspark") or name.startswith(("mtp/", "dspark/"))
         )
         visual_bytes = sum(
             sec.size
@@ -1760,10 +2363,16 @@ class STQAdapter(QuantAdapter):
         gpu_payload_bytes = sum(
             sec.size for name, sec in self.reader.sections.items() if name in decoder_weight_secs
         )
-        if "token_embd.weight" in gguf_spans:
-            gpu_payload_bytes += gguf_spans["token_embd.weight"][1]
-        if "head_i8" not in self.reader.sections and "output.weight" in gguf_spans:
-            gpu_payload_bytes += gguf_spans["output.weight"][1]
+        if self.architecture == "deepseek41" and "gguf" in self.reader.sections:
+            gguf_gpu_bytes = self.reader.sections["gguf"].size - (ram_offload_bytes if ple_in_gguf else 0)
+            if gguf_gpu_bytes < 0:
+                raise ValueError("deepseek41: offloaded Engram bytes exceed gguf section size")
+            gpu_payload_bytes += gguf_gpu_bytes
+        else:
+            if "token_embd.weight" in gguf_spans:
+                gpu_payload_bytes += gguf_spans["token_embd.weight"][1]
+            if "head_i8" not in self.reader.sections and "output.weight" in gguf_spans:
+                gpu_payload_bytes += gguf_spans["output.weight"][1]
 
         # Exact conserved split: fail closed if accounted payload exceeds container disk_bytes
         accounted_bytes = gpu_payload_bytes + ram_offload_bytes + mtp_bytes + visual_bytes
@@ -1775,8 +2384,10 @@ class STQAdapter(QuantAdapter):
         container_overhead_bytes = disk_bytes - accounted_bytes
         gpu_vram_bytes = gpu_payload_bytes
 
-        # Decoder parameter count (GPU-resident decoder tensors, excluding offloaded PLE & I64 buffers)
+        # Decoder parameter count (GPU-resident decoder tensors, excluding offloaded PLE/Engram & synthetic buffers)
         def _entry_numel(entry: dict[str, Any]) -> int:
+            if entry.get("synthetic"):
+                return 0
             k = entry["kind"]
             if k == "i64_const":
                 return 0
