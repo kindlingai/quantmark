@@ -2,7 +2,7 @@
 
 > QuantMark measures exact FP64 full-vocabulary KL divergence of quantized LLMs against unmodified native-precision base teachers (BF16 or native FP8/FP4 with BF16 compute) across 10 domains (6 core + 4 held-out canary), 32K long-context, deterministic Layer-2 procedural splits, and a held-out Benchmax overfitting check. Higher Fidelity % (100 * exp(-Macro KL)) and lower Macro KL mean closer agreement with the full-precision teacher.
 
-Snapshot: 2027-01-01T01:27:56Z | 13 active model families | 784 active quants (quarantined arms excluded).
+Snapshot: 2027-01-01T22:53:55Z | 13 active model families | 792 active quants (quarantined arms excluded).
 
 ## Quick Machine-Readable Endpoints (Zero JS, 1 Fetch)
 
@@ -36,14 +36,14 @@ quantmark best --list-models --json
 - `muse-glimmer-30b` (Muse-Glimmer-1.5-30B, teacher `meta-models/Muse-Glimmer-1.5-30B`, 94 entries, formats: bf16, exl3, exlr8, fitq, fitq2, fp8, gguf, int4, mlx, nvfp4, rad, stq): top overall `Official BF16 [Official Base] (100.00%, 51.9 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/muse-glimmer-30b.json | Page: https://kindlingai.github.io/quantmark/models/muse-glimmer-30b/
 - `glm53` (GLM-5.3-Flash, teacher `zai-org/GLM-5.3-Flash-BF16`, 81 entries, formats: awq, bf16, exl3, exlr8, fitq2, fp8, gguf, int4, mlx, nvfp4): top overall `Official BF16 [Official Base] (100.00%, 597.5 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/glm53.json | Page: https://kindlingai.github.io/quantmark/models/glm53/
 - `qwen38` (Qwen3.8-27B, teacher `Qwen/Qwen3.8-27B`, 76 entries, formats: awq, bf16, exl3, exlr8, fp8, gguf, int4, mlx, mxfp4, nvfp4): top overall `Official BF16 [Official Base] (100.00%, 51.0 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/qwen38.json | Page: https://kindlingai.github.io/quantmark/models/qwen38/
+- `gemma4-26b` (Gemma-4-26B-A4B, teacher `google/gemma-4-26B-A4B-it`, 73 entries, formats: awq, bf16, fp8, gguf, int4, mlx, nvfp4): top overall `Official BF16 [Official Base] (100.00%, 47.0 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/gemma4-26b.json | Page: https://kindlingai.github.io/quantmark/models/gemma4-26b/
 - `gemma4-31b` (Gemma-4-31B, teacher `google/gemma-4-31B-it`, 73 entries, formats: awq, bf16, fp8, gguf, int4, mlx, mxfp4, nvfp4): top overall `Official BF16 [Official Base] (100.00%, 57.2 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/gemma4-31b.json | Page: https://kindlingai.github.io/quantmark/models/gemma4-31b/
-- `gemma4-26b` (Gemma-4-26B-A4B, teacher `google/gemma-4-26B-A4B-it`, 71 entries, formats: awq, bf16, fp8, gguf, int4, mlx, nvfp4): top overall `Official BF16 [Official Base] (100.00%, 47.0 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/gemma4-26b.json | Page: https://kindlingai.github.io/quantmark/models/gemma4-26b/
 - `ds41` (DeepSeek-V4.1-Flash-1214, teacher `deepseek-ai/DeepSeek-V4.1-Flash-1214`, 55 entries, formats: exl3, exlr8, fitq2, fp8-fp4, gguf, htr, stq): top overall `Official Native FP8/FP4 [Official Base] (100.00%, 277.8 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/ds41.json | Page: https://kindlingai.github.io/quantmark/models/ds41/
 - `glm54` (GLM-5.4, teacher `zai-org/GLM-5.4-BF16`, 39 entries, formats: bf16, exl3, exlr8, fitq2, fp8, fp8-mxfp4, gguf, int4, int8, mlx, mxfp4, nvfp4): top overall `Official BF16 [Official Base] (100.00%, 1384.6 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/glm54.json | Page: https://kindlingai.github.io/quantmark/models/glm54/
 - `mistral5-nano` (Mistral-5-Nano-95B, teacher `mistralai/NemoChonk-Nano-95B-A7B-Preview`, 38 entries, formats: exl3, exlr8, fitq, fitq2, fp8-mxfp4, gguf, lamq): top overall `Official Native FP8+MXFP4 [Official Base] (100.00%, 54.1 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/mistral5-nano.json | Page: https://kindlingai.github.io/quantmark/models/mistral5-nano/
-- `cascade3-30b` (Nemotron-Cascade-3-30B-A3B, teacher `nvidia/Nemotron-Labs-Cascade-3-30B-A3B`, 10 entries, formats: gguf, mlx): top overall `Nemotron-Labs-Cascade-3-30B-A3B netprojects (LayerFit-MLX-8bit) [Community / Unverified] (98.03%, 31.3 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/cascade3-30b.json | Page: https://kindlingai.github.io/quantmark/models/cascade3-30b/
+- `cascade3-30b` (Nemotron-Cascade-3-30B-A3B, teacher `nvidia/Nemotron-Labs-Cascade-3-30B-A3B`, 12 entries, formats: gguf, mlx): top overall `Nemotron-Labs-Cascade-3-30B-A3B netprojects (LayerFit-MLX-8bit) [Community / Unverified] (98.03%, 31.3 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/cascade3-30b.json | Page: https://kindlingai.github.io/quantmark/models/cascade3-30b/
+- `ling-3.3-flash` (Ling-3.3-flash, teacher `inclusionAI/Ling-3.3-flash`, 6 entries, formats: exlr8, fitq2, fp8): top overall `Official Native FP8 [Official Base] (100.00%, 526.9 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/ling-3.3-flash.json | Page: https://kindlingai.github.io/quantmark/models/ling-3.3-flash/
 - `mistral5-flash` (Mistral-5-Flash-422B, teacher `mistralai/NemoChonk-Flash-422B-A24B-Preview`, 2 entries, formats: fitq2): top overall `Mistral-5-Flash-422B FITQ 2.0 3.4bpw no-zeros (ref-only, BF16 dequant) [Community / Unverified] (98.64%, 148.0 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/mistral5-flash.json | Page: https://kindlingai.github.io/quantmark/models/mistral5-flash/
-- `ling-3.3-flash` (Ling-3.3-flash, teacher `inclusionAI/Ling-3.3-flash`, 2 entries, formats: fitq2): top overall `Ling-3.3-flash FITQ 2.0 4bpw (wrldsuksgo2mars, 4.07 bpw) [Community / Unverified] (98.20%, 267.1 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/ling-3.3-flash.json | Page: https://kindlingai.github.io/quantmark/models/ling-3.3-flash/
 - `hy41f` (Hy4.1-flash, teacher `tencent/Hy4.1-flash`, 1 entries, formats: fitq2): top overall `Hy4.1-flash FITQ 2.0 4bpw-cal-v5 (wrldsuksgo2mars, 4.06 bpw) [Community / Unverified] (93.05%, 73.6 GiB VRAM)` | JSON: https://kindlingai.github.io/quantmark/api/v1/models/hy41f.json | Page: https://kindlingai.github.io/quantmark/models/hy41f/
 
 ## Top Picks Cheat-Sheet by Model and VRAM Tier
@@ -105,6 +105,20 @@ Teacher: `Qwen/Qwen3.8-27B` (Native BF16) | API: https://kindlingai.github.io/qu
 
 Best by format: AWQ: `qwen38-cyankiwi-awq-int4` [Community / Unverified] (98.30%, 17.9 GiB) | BF16: `qwen38-official-bf16` (100.00%, 51.0 GiB) | EXL3: `qwen38-vcruz305-sage-r4.50bpw` [Community / Unverified] (99.41%, 16.1 GiB) | EXLR8: `qwen38-exlr8-bit235` (90.51%, 11.5 GiB) | FP8: `qwen38-official-fp8` (99.72%, 28.3 GiB) | GGUF: `qwen38-unsloth-q8-0` (99.93%, 27.1 GiB) | INT4: `qwen38-opentensorlab-w4a16-autoround-gptq` [Community / Unverified] (97.91%, 17.0 GiB) | MLX: `qwen38-inferencerlabs-qwen38-27b-mlx-q9` [Community / Unverified] (99.93%, 28.2 GiB) | MXFP4: `qwen38-redhatai-mxfp4` [Community / Unverified] (96.62%, 16.8 GiB) | NVFP4: `qwen38-radixark-nvfp4-bf16-lmhead` (97.03%, 20.5 GiB).
 
+### Gemma-4-26B-A4B (`gemma4-26b`)
+Teacher: `google/gemma-4-26B-A4B-it` (Native BF16) | API: https://kindlingai.github.io/quantmark/api/v1/models/gemma4-26b.json
+
+| VRAM Tier | Best Pick | Format | Fidelity | Macro KL | VRAM | Total | BPW | Repo |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| <=8GB | Gemma-4-26B-A4B nabshah (GGUF-7.5G) [Community / Unverified] (`gemma4-26b-nabshah-gguf-7-5g`) | GGUF | 72.98% | 0.3150 | 7.5 GiB | 7.5 GiB | 2.56 | nabshah/Gemma-4-26B-A4B-it-GGUF-7.5G |
+| <=12GB | Gemma-4-26B-A4B Unsloth (UD-IQ3_XXS) (`gemma4-26b-unsloth-ud-iq3-xxs`) | GGUF | 89.39% | 0.1122 | 10.6 GiB | 10.6 GiB | 3.62 | unsloth/gemma-4-26B-A4B-it-GGUF |
+| <=16GB | Gemma-4-26B-A4B Unsloth (UD-Q4_K_XL) (`gemma4-26b-unsloth-ud-q4-k-xl`) | GGUF | 98.01% | 0.0201 | 15.8 GiB | 15.8 GiB | 5.39 | unsloth/gemma-4-26B-A4B-it-GGUF |
+| <=24GB | Gemma-4-26B-A4B LM Studio (Q6_K) (`gemma4-26b-lmstudio-q6-k`) | GGUF | 98.32% | 0.0169 | 21.1 GiB | 21.1 GiB | 7.17 | lmstudio-community/gemma-4-26B-A4B-it-GGUF |
+| <=32GB | Gemma-4-26B-A4B ggml-org (Q8_0) (`gemma4-26b-ggml-q8-0`) | GGUF | 99.20% | 0.0080 | 25.0 GiB | 25.0 GiB | 8.51 | ggml-org/gemma-4-26B-A4B-it-GGUF |
+| <=48GB | Official BF16 [Base] (`gemma4-26b-official-bf16`) | BF16 | 100.00% | 0.0000 | 47.0 GiB | 47.0 GiB | 16.00 | google/gemma-4-26B-A4B-it |
+
+Best by format: AWQ: `gemma4-26b-cyankiwi-awq-8bit` [Community / Unverified] (99.23%, 26.1 GiB) | BF16: `gemma4-26b-official-bf16` (100.00%, 47.0 GiB) | FP8: `gemma4-26b-redhatai-fp8-dynamic` [Community / Unverified] (98.15%, 25.6 GiB) | GGUF: `gemma4-26b-ggml-q8-0` (99.20%, 25.0 GiB) | INT4: `gemma4-26b-positron-ai-ingest-best-gptq` [Community / Unverified] (86.98%, 13.8 GiB) | MLX: `gemma4-26b-jundot-oq8e-mtp` [Community / Unverified] (99.22%, 25.8 GiB) | NVFP4: `gemma4-26b-nvidia-nvfp4` [Community / Unverified] (96.20%, 16.4 GiB).
+
 ### Gemma-4-31B (`gemma4-31b`)
 Teacher: `google/gemma-4-31B-it` (Native BF16) | API: https://kindlingai.github.io/quantmark/api/v1/models/gemma4-31b.json
 
@@ -118,19 +132,6 @@ Teacher: `google/gemma-4-31B-it` (Native BF16) | API: https://kindlingai.github.
 | <=64GB | Official BF16 [Base] (`gemma4-31b-official-bf16`) | BF16 | 100.00% | 0.0000 | 57.2 GiB | 57.2 GiB | 16.00 | google/gemma-4-31B-it |
 
 Best by format: AWQ: `gemma4-31b-cyankiwi-awq-4bit` [Community / Unverified] (95.52%, 18.4 GiB) | BF16: `gemma4-31b-official-bf16` (100.00%, 57.2 GiB) | FP8: `gemma4-31b-redhatai-fp8-dynamic` [Community / Unverified] (99.22%, 29.9 GiB) | GGUF: `gemma4-31b-ggml-q8-0` (99.82%, 30.4 GiB) | INT4: `gemma4-31b-positron-ai-ingest-best-gptq-permuted` [Community / Unverified] (93.25%, 17.3 GiB) | MLX: `gemma4-31b-jundot-oq8e-mtp` [Community / Unverified] (99.79%, 31.3 GiB) | MXFP4: `gemma4-31b-amd-mxfp4` [Community / Unverified] (89.99%, 17.1 GiB) | NVFP4: `gemma4-31b-xylolabs-nvfp4` [Community / Unverified] (96.80%, 22.0 GiB).
-
-### Gemma-4-26B-A4B (`gemma4-26b`)
-Teacher: `google/gemma-4-26B-A4B-it` (Native BF16) | API: https://kindlingai.github.io/quantmark/api/v1/models/gemma4-26b.json
-
-| VRAM Tier | Best Pick | Format | Fidelity | Macro KL | VRAM | Total | BPW | Repo |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| <=12GB | Gemma-4-26B-A4B Unsloth (UD-IQ3_XXS) (`gemma4-26b-unsloth-ud-iq3-xxs`) | GGUF | 89.39% | 0.1122 | 10.6 GiB | 10.6 GiB | 3.62 | unsloth/gemma-4-26B-A4B-it-GGUF |
-| <=16GB | Gemma-4-26B-A4B Unsloth (UD-Q4_K_XL) (`gemma4-26b-unsloth-ud-q4-k-xl`) | GGUF | 98.01% | 0.0201 | 15.8 GiB | 15.8 GiB | 5.39 | unsloth/gemma-4-26B-A4B-it-GGUF |
-| <=24GB | Gemma-4-26B-A4B LM Studio (Q6_K) (`gemma4-26b-lmstudio-q6-k`) | GGUF | 98.32% | 0.0169 | 21.1 GiB | 21.1 GiB | 7.17 | lmstudio-community/gemma-4-26B-A4B-it-GGUF |
-| <=32GB | Gemma-4-26B-A4B ggml-org (Q8_0) (`gemma4-26b-ggml-q8-0`) | GGUF | 99.20% | 0.0080 | 25.0 GiB | 25.0 GiB | 8.51 | ggml-org/gemma-4-26B-A4B-it-GGUF |
-| <=48GB | Official BF16 [Base] (`gemma4-26b-official-bf16`) | BF16 | 100.00% | 0.0000 | 47.0 GiB | 47.0 GiB | 16.00 | google/gemma-4-26B-A4B-it |
-
-Best by format: AWQ: `gemma4-26b-cyankiwi-awq-8bit` [Community / Unverified] (99.23%, 26.1 GiB) | BF16: `gemma4-26b-official-bf16` (100.00%, 47.0 GiB) | FP8: `gemma4-26b-redhatai-fp8-dynamic` [Community / Unverified] (98.15%, 25.6 GiB) | GGUF: `gemma4-26b-ggml-q8-0` (99.20%, 25.0 GiB) | INT4: `gemma4-26b-positron-ai-ingest-best-gptq` [Community / Unverified] (86.98%, 13.8 GiB) | MLX: `gemma4-26b-jundot-oq8e-mtp` [Community / Unverified] (99.22%, 25.8 GiB) | NVFP4: `gemma4-26b-nvidia-nvfp4` [Community / Unverified] (96.20%, 16.4 GiB).
 
 ### DeepSeek-V4.1-Flash-1214 (`ds41`)
 Teacher: `deepseek-ai/DeepSeek-V4.1-Flash-1214` (Native FP8/FP4 (BF16 compute)) | API: https://kindlingai.github.io/quantmark/api/v1/models/ds41.json
@@ -177,6 +178,16 @@ Teacher: `nvidia/Nemotron-Labs-Cascade-3-30B-A3B` (Native BF16) | API: https://k
 
 Best by format: GGUF: `cascade3-30b-netprojects-nemotron-labs-cascade-3-30b-a3b-q8_0.gguf` [Community / Unverified] (98.02%, 31.3 GiB) | MLX: `cascade3-30b-netprojects-nemotron-labs-cascade-3-30b-a3b-layerfit-mlx-8bit` [Community / Unverified] (98.03%, 31.3 GiB).
 
+### Ling-3.3-flash (`ling-3.3-flash`)
+Teacher: `inclusionAI/Ling-3.3-flash` (Native FP8 (BF16 compute)) | API: https://kindlingai.github.io/quantmark/api/v1/models/ling-3.3-flash.json
+
+| VRAM Tier | Best Pick | Format | Fidelity | Macro KL | VRAM | Total | BPW | Repo |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| <=256GB | Ling-3.3-Flash EXLR8 (bit265-mxfp8) (`ling33-exlr8-bit265-mxfp8`) | EXLR8 | 93.45% | 0.0677 | 186.4 GiB | 186.4 GiB | 2.84 | kindlingai/ling-3.3-flash-exlr8 |
+| Unbounded | Official Native FP8 [Base] (`ling-3.3-flash-official-base`) | FP8 | 100.00% | 0.0000 | 526.9 GiB | 526.9 GiB | 8.03 | inclusionAI/Ling-3.3-flash |
+
+Best by format: EXLR8: `ling33-exlr8-k4p5` (96.98%, 303.9 GiB) | FITQ2: `ling-3.3-flash-fitq2-wrldsuksgo2mars-4bpw` [Community / Unverified] (98.20%, 267.1 GiB) | FP8: `ling-3.3-flash-official-base` (100.00%, 526.9 GiB).
+
 ### Mistral-5-Flash-422B (`mistral5-flash`)
 Teacher: `mistralai/NemoChonk-Flash-422B-A24B-Preview` (Native BF16 + MXFP4 (BF16 compute)) | API: https://kindlingai.github.io/quantmark/api/v1/models/mistral5-flash.json
 
@@ -185,16 +196,6 @@ Teacher: `mistralai/NemoChonk-Flash-422B-A24B-Preview` (Native BF16 + MXFP4 (BF1
 | <=256GB | Mistral-5-Flash-422B FITQ 2.0 3.4bpw no-zeros (ref-only, BF16 dequant) [Community / Unverified] (`mistral5-flash-fitq2-wrldsuksgo2mars-3.4bpw-no-zeros`) | FITQ2 | 98.64% | 0.0136 | 148.0 GiB | 148.0 GiB | 3.01 | wrldsuksgo2mars/NemoChonk-Flash-422B-A24B-Preview-FITQ2-3.4bpw-no-zeros |
 
 Best by format: FITQ2: `mistral5-flash-fitq2-wrldsuksgo2mars-3.4bpw-no-zeros` [Community / Unverified] (98.64%, 148.0 GiB).
-
-### Ling-3.3-flash (`ling-3.3-flash`)
-Teacher: `inclusionAI/Ling-3.3-flash` (Native FP8 (BF16 compute)) | API: https://kindlingai.github.io/quantmark/api/v1/models/ling-3.3-flash.json
-
-| VRAM Tier | Best Pick | Format | Fidelity | Macro KL | VRAM | Total | BPW | Repo |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| <=256GB | Ling-3.3-flash FITQ 2.0 2bpw (wrldsuksgo2mars, 2.09 bpw) [Community / Unverified] (`ling-3.3-flash-fitq2-wrldsuksgo2mars-2bpw`) | FITQ2 | 90.94% | 0.0949 | 137.4 GiB | 137.4 GiB | 2.09 | wrldsuksgo2mars/Ling-3.3-flash-FITQ2-2bpw |
-| Unbounded | Ling-3.3-flash FITQ 2.0 4bpw (wrldsuksgo2mars, 4.07 bpw) [Community / Unverified] (`ling-3.3-flash-fitq2-wrldsuksgo2mars-4bpw`) | FITQ2 | 98.20% | 0.0182 | 267.1 GiB | 267.1 GiB | 4.07 | wrldsuksgo2mars/Ling-3.3-flash-FITQ2-4bpw |
-
-Best by format: FITQ2: `ling-3.3-flash-fitq2-wrldsuksgo2mars-4bpw` [Community / Unverified] (98.20%, 267.1 GiB).
 
 ### Hy4.1-flash (`hy41f`)
 Teacher: `tencent/Hy4.1-flash` (Native BF16) | API: https://kindlingai.github.io/quantmark/api/v1/models/hy41f.json

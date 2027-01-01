@@ -1,0 +1,380 @@
+{
+  "active_weight_bytes": 326313684608,
+  "allocation_traps": [],
+  "arm": "ling33-exlr8-k4p5",
+  "commit_sha": "db604cb3ae9b9da9fbbdc079a967e79b0637b6c1",
+  "container_overhead_gib": 0.088,
+  "disk_bpw": 4.629785144713124,
+  "disk_bytes": 326407798784,
+  "disk_size_gib": 303.991,
+  "display_label": "Ling-3.3-Flash EXLR8 (k4p5)",
+  "effective_bpw": 4.62845,
+  "engine": "standalone_dequant_ref",
+  "engine_version": "quantmark-v1.0",
+  "eval_backend": "dequant_ref_only",
+  "family": "ling-3.3-flash",
+  "footprint_scope": "decoder-only GPU VRAM (EXLR8-v4 routed experts + fp8 dense/shared + BF16 vocab/lm_head, excluding 0.841 GiB vision tower; 0 MTP layers)",
+  "format": "exlr8",
+  "gpu_vram_gib": 303.903,
+  "hardware": "dgx-spark-gb10-128g",
+  "hf_repo": "kindlingai/ling-3.3-flash-exlr8",
+  "is_pinned": true,
+  "issues_or_ooms": [],
+  "kl_dtype": "fp64",
+  "kl_mode": "exact_full_vocab",
+  "kv_cache_dtype": "bf16",
+  "logit_summary_metrics": {
+    "full_standard": {
+      "kl_mode": "exact_full_vocab",
+      "scored_tokens": 422747,
+      "mean_kl": 0.02758025733704938,
+      "mean_rkl": 0.02639086617572075,
+      "rkl_fkl_ratio": 0.9568752696251719,
+      "teacher_entropy": 1.3169946663655798,
+      "student_entropy": 1.315216007123575,
+      "delta_h": -0.0017786592420047417,
+      "nkl": 0.02094181399622576,
+      "top1_match_rate": 0.9485224022878932,
+      "flip_regret": 0.0044034473579682,
+      "hard_flip_rate": 0.0017930346046216767,
+      "hcf_08_rate": 0.0015222588603578024,
+      "close_margin_tokens": 92526,
+      "close_margin_flip_rate": 0.2030564381903465,
+      "by_margin_bucket": {
+        "m_0_05": {
+          "tokens": 46088,
+          "flip_rate": 0.3056760978996702,
+          "mean_kl": 0.043803950043847684
+        },
+        "m_05_15": {
+          "tokens": 46438,
+          "flip_rate": 0.10121021577156639,
+          "mean_kl": 0.04697555496417605
+        },
+        "m_15_50": {
+          "tokens": 84854,
+          "flip_rate": 0.02671647771466283,
+          "mean_kl": 0.04378702270079977
+        },
+        "m_50_plus": {
+          "tokens": 245367,
+          "flip_rate": 0.002881398069014986,
+          "mean_kl": 0.0152574704551333
+        }
+      },
+      "cliff_1nat": 0.0029734096279808017,
+      "cliff_2nat": 0.0014665982254161473,
+      "tail_excess_1nat": 0.006335106108259528,
+      "cvar5_kl": 0.37200426651237434,
+      "cvar99_kl": 1.3051831292238856,
+      "clean_run_1nat": 336.3142402545744,
+      "clean_run_2nat": 681.85,
+      "clean_run_1nat_zero_events": false,
+      "clean_run_2nat_zero_events": false,
+      "beta_star": 0.9879402381454537,
+      "beta_method": "refined_logits",
+      "kl_irrev_bounds": [
+        0.02740142454990699,
+        0.02740142454994654
+      ],
+      "kl_irrev_error_bound": 3.95516952522712e-14,
+      "kl_raw": 0.02758025733706404,
+      "kl_scale": 0.00017883278711749995,
+      "kl_irrev": 0.02740142454994654,
+      "fixable_frac": 0.006484086965975241
+    },
+    "long_32k": {
+      "kl_mode": "exact_full_vocab",
+      "scored_tokens": 736957,
+      "mean_kl": 0.011642841750647058,
+      "mean_rkl": 0.011517487690800583,
+      "rkl_fkl_ratio": 0.9892333793990193,
+      "teacher_entropy": 1.1507518653519213,
+      "student_entropy": 1.1521366267721207,
+      "delta_h": 0.0013847614201995496,
+      "nkl": 0.010117595374991167,
+      "top1_match_rate": 0.9614957182033688,
+      "flip_regret": 0.0021149618570450814,
+      "hard_flip_rate": 0.0004315041447465727,
+      "hcf_08_rate": 0.0003375258870300856,
+      "close_margin_tokens": 146138,
+      "close_margin_flip_rate": 0.17956999548372088,
+      "by_margin_bucket": {
+        "m_0_05": {
+          "tokens": 76427,
+          "flip_rate": 0.26821672968976934,
+          "mean_kl": 0.024868574437353002
+        },
+        "m_05_15": {
+          "tokens": 69711,
+          "flip_rate": 0.08238298116509589,
+          "mean_kl": 0.026455927697788005
+        },
+        "m_15_50": {
+          "tokens": 124289,
+          "flip_rate": 0.014780069032657757,
+          "mean_kl": 0.02272968015199792
+        },
+        "m_50_plus": {
+          "tokens": 466530,
+          "flip_rate": 0.0006366150086811138,
+          "mean_kl": 0.004309100802426118
+        }
+      },
+      "cliff_1nat": 0.0008385835265829621,
+      "cliff_2nat": 0.0003473744058337189,
+      "tail_excess_1nat": 0.0011984420306292134,
+      "cvar5_kl": 0.13499926067742588,
+      "cvar99_kl": 0.432228229478178,
+      "clean_run_1nat": 1192.4870550161813,
+      "clean_run_2nat": 2878.73828125,
+      "clean_run_1nat_zero_events": false,
+      "clean_run_2nat_zero_events": false,
+      "beta_star": 0.9947198659930798,
+      "beta_method": "refined_logits",
+      "kl_irrev_bounds": [
+        0.011615649939073859,
+        0.011615649939109574
+      ],
+      "kl_irrev_error_bound": 3.5714486923410504e-14,
+      "kl_raw": 0.011642841751424271,
+      "kl_scale": 2.7191812314697472e-05,
+      "kl_irrev": 0.011615649939109574,
+      "fixable_frac": 0.0023354961696847843
+    },
+    "calib_trap": {
+      "kl_mode": "exact_full_vocab",
+      "scored_tokens": 36197,
+      "mean_kl": 0.010052508572740908,
+      "mean_rkl": 0.010175865544278734,
+      "rkl_fkl_ratio": 1.0122712625057917,
+      "teacher_entropy": 1.2370989690113232,
+      "student_entropy": 1.2391460895938724,
+      "delta_h": 0.0020471205825491785,
+      "nkl": 0.008125872565211795,
+      "top1_match_rate": 0.9613503881537144,
+      "flip_regret": 0.002235567178149491,
+      "hard_flip_rate": 0.00019338619222587506,
+      "hcf_08_rate": 0.0002574168221893301,
+      "close_margin_tokens": 7712,
+      "close_margin_flip_rate": 0.16688278008298754,
+      "by_margin_bucket": {
+        "m_0_05": {
+          "tokens": 3272,
+          "flip_rate": 0.2808679706601467,
+          "mean_kl": 0.017311454979270554
+        },
+        "m_05_15": {
+          "tokens": 4440,
+          "flip_rate": 0.08288288288288288,
+          "mean_kl": 0.01628090023109116
+        },
+        "m_15_50": {
+          "tokens": 9184,
+          "flip_rate": 0.011432926829268292,
+          "mean_kl": 0.015919044506001716
+        },
+        "m_50_plus": {
+          "tokens": 19301,
+          "flip_rate": 0.00036267550904098235,
+          "mean_kl": 0.004597682521432301
+        }
+      },
+      "cliff_1nat": 8.287979666823217e-05,
+      "cliff_2nat": 5.525319777882145e-05,
+      "tail_excess_1nat": 0.0003746881369478468,
+      "cvar5_kl": null,
+      "cvar99_kl": null,
+      "clean_run_1nat": 12065.666666666666,
+      "clean_run_2nat": 18098.5,
+      "clean_run_1nat_zero_events": false,
+      "clean_run_2nat_zero_events": false,
+      "beta_star": 0.9961243530727225,
+      "beta_method": "refined_logits",
+      "kl_irrev_bounds": [
+        0.010036949606970325,
+        0.010036949606970325
+      ],
+      "kl_irrev_error_bound": 0.0,
+      "kl_raw": 0.01005250857277673,
+      "kl_scale": 1.5558965806405922e-05,
+      "kl_irrev": 0.010036949606970325,
+      "fixable_frac": 0.0015477694640859364
+    },
+    "proc_fast": {
+      "kl_mode": "exact_full_vocab",
+      "scored_tokens": 13767,
+      "mean_kl": 0.022746396422277316,
+      "mean_rkl": 0.022823520524466356,
+      "rkl_fkl_ratio": 1.003390607494799,
+      "teacher_entropy": 0.35050927244977315,
+      "student_entropy": 0.35268151299227934,
+      "delta_h": 0.0021722405425061942,
+      "nkl": 0.06489527727269127,
+      "top1_match_rate": 0.9718166630347933,
+      "flip_regret": 0.004486420175623686,
+      "hard_flip_rate": 0.002397036391370669,
+      "hcf_08_rate": 0.0010367170626349891,
+      "close_margin_tokens": 794,
+      "close_margin_flip_rate": 0.34634760705289674,
+      "by_margin_bucket": {
+        "m_0_05": {
+          "tokens": 356,
+          "flip_rate": 0.4101123595505618,
+          "mean_kl": 0.125368118038145
+        },
+        "m_05_15": {
+          "tokens": 438,
+          "flip_rate": 0.2945205479452055,
+          "mean_kl": 0.14507609958263015
+        },
+        "m_15_50": {
+          "tokens": 951,
+          "flip_rate": 0.08622502628811778,
+          "mean_kl": 0.10077461203840361
+        },
+        "m_50_plus": {
+          "tokens": 12022,
+          "flip_rate": 0.0025786058892031277,
+          "mean_kl": 0.009078240048095024
+        }
+      },
+      "cliff_1nat": 0.003341323454637902,
+      "cliff_2nat": 0.0010895619960775767,
+      "tail_excess_1nat": 0.003342614285368238,
+      "cvar5_kl": 0.3625347675242881,
+      "cvar99_kl": 1.108102583654032,
+      "clean_run_1nat": 299.2826086956522,
+      "clean_run_2nat": 917.8000000000001,
+      "clean_run_1nat_zero_events": false,
+      "clean_run_2nat_zero_events": false,
+      "beta_star": 0.972909435548189,
+      "beta_method": "refined_logits",
+      "kl_irrev_bounds": [
+        0.022460820856178097,
+        0.022460820856185393
+      ],
+      "kl_irrev_error_bound": 7.29624693995845e-15,
+      "kl_raw": 0.022746396422355986,
+      "kl_scale": 0.00028557556617059277,
+      "kl_irrev": 0.022460820856185393,
+      "fixable_frac": 0.012554760801140295
+    },
+    "proc_long": {
+      "kl_mode": "exact_full_vocab",
+      "scored_tokens": 1011,
+      "mean_kl": 0.0236762885718718,
+      "mean_rkl": 0.02456427833333072,
+      "rkl_fkl_ratio": 1.0375054459554898,
+      "teacher_entropy": 0.5533068843765762,
+      "student_entropy": 0.5522154820761486,
+      "delta_h": -0.0010914023004276185,
+      "nkl": 0.04279051868033131,
+      "top1_match_rate": 0.960435212660732,
+      "flip_regret": 0.005552895273050479,
+      "hard_flip_rate": 0.0019782393669634025,
+      "hcf_08_rate": 0.0025906735751295338,
+      "close_margin_tokens": 80,
+      "close_margin_flip_rate": 0.375,
+      "by_margin_bucket": {
+        "m_0_05": {
+          "tokens": 39,
+          "flip_rate": 0.4358974358974359,
+          "mean_kl": 0.0983052438025998
+        },
+        "m_05_15": {
+          "tokens": 41,
+          "flip_rate": 0.3170731707317073,
+          "mean_kl": 0.10914656183191496
+        },
+        "m_15_50": {
+          "tokens": 112,
+          "flip_rate": 0.07142857142857142,
+          "mean_kl": 0.07342660512687978
+        },
+        "m_50_plus": {
+          "tokens": 819,
+          "flip_rate": 0.002442002442002442,
+          "mean_kl": 0.009040335077584796
+        }
+      },
+      "cliff_1nat": 0.0,
+      "cliff_2nat": 0.0,
+      "tail_excess_1nat": 0.0,
+      "cvar5_kl": 0.2632158241392136,
+      "cvar99_kl": 0.5028011482173175,
+      "clean_run_1nat": null,
+      "clean_run_2nat": null,
+      "clean_run_1nat_zero_events": true,
+      "clean_run_2nat_zero_events": true,
+      "beta_star": 0.9805152217757915,
+      "beta_method": "refined_logits",
+      "kl_irrev_bounds": [
+        0.023430595889109895,
+        0.023430595889109895
+      ],
+      "kl_irrev_error_bound": 0.0,
+      "kl_raw": 0.02367628857189885,
+      "kl_scale": 0.00024569268278895606,
+      "kl_irrev": 0.023430595889109895,
+      "fixable_frac": 0.010377162030393827
+    }
+  },
+  "manifest": "manifests/exlr8-manifest-k4p5.safetensors",
+  "model_id_or_path": "kindlingai/ling-3.3-flash-exlr8@db604cb3ae9b9da9fbbdc079a967e79b0637b6c1",
+  "mtp_excluded_gib": 0.0,
+  "peak_vram_gib": 32.08,
+  "provider": "Kindling AI",
+  "quant_component_map": {
+    "routed_experts": "exlr8-v4 (4.50 bpw)",
+    "dense_layers": "fp8_b128 (dense/exlr8-dense.safetensors)",
+    "shared_experts": "fp8_b128 (dense/exlr8-dense.safetensors)",
+    "embed_tokens": "bf16 (dense/exlr8-vocab.safetensors)",
+    "lm_head": "bf16 (dense/exlr8-vocab.safetensors)",
+    "eval_backend": "dequant_ref_only"
+  },
+  "ram_offload_gib": 0.0,
+  "routed_bpw": 4.5,
+  "teacher_dtype": "bf16",
+  "teacher_id": "inclusionAI/Ling-3.3-flash@dc830a57e4d00d675978946b7a48f33115a6af6c",
+  "teacher_repo": "inclusionAI/Ling-3.3-flash",
+  "teacher_revision": "dc830a57e4d00d675978946b7a48f33115a6af6c",
+  "teacher_source_checkpoint_dtype": "fp8_official",
+  "timings_sec": {
+    "teacher": {
+      "full_standard": 3152.19,
+      "long_32k": 9659.3,
+      "calib_trap": 311.84,
+      "proc_fast": 262.28,
+      "proc_long": 823.47,
+      "total": 13.98
+    },
+    "quant": {
+      "full_standard": 2571.23,
+      "long_32k": 9262.02,
+      "calib_trap": 256.9,
+      "proc_fast": 214.66,
+      "proc_long": 797.06,
+      "logit_score": 2385.6,
+      "total": 15537.57
+    }
+  },
+  "tokenizer_fingerprint_sha256": "e35643a8c04ec31706b7141e92ff8ca98f3ad9a1896e0133c0d650efd5cffdcf",
+  "top1_match_rate": {
+    "full_standard": 0.948522,
+    "long_32k": 0.961496,
+    "calib_trap": 0.96135,
+    "proc_fast": 0.971817,
+    "proc_long": 0.960435,
+    "fast_core": 0.950042,
+    "full_extension": 0.947688,
+    "full_release": 0.956767,
+    "procedural": 0.971038
+  },
+  "total_footprint_gib": 303.903,
+  "total_params": 564013730368,
+  "trust_tier": "verified",
+  "visibility": "public",
+  "visual_excluded_gib": 0.0,
+  "vram_measurement_mode": "layer_streamed"
+}

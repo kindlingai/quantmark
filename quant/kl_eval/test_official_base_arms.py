@@ -181,7 +181,7 @@ def test_site_official_base_arms_have_clean_scores_and_receipts() -> None:
     base_arms = [a for a in lb.get("arms", []) if a.get("is_official_base") is True]
     if not base_arms:
         return
-    assert len(base_arms) == 9
+    assert len(base_arms) == 10
     for a in base_arms:
         assert a.get("hardware") == "N/A (Teacher Identity)", f"{a['slug']} hardware={a.get('hardware')!r}"
         for sl_k in ("full", "fast"):
